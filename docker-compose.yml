@@ -1,0 +1,37 @@
+# docker compose up --build
+#   app → http://localhost:3000   (demo users seeded on first start, password Demo@1234)
+#   n8n → http://localhost:5678   (import automation/n8n/escalation_workflow.json)
+# NOTE: not yet executed on the dev machine (Docker not installed there).
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_URL: http://localhost:3000
+      INSECURE_COOKIES: "1" # http://localhost; remove behind HTTPS
+    volumes:
+      - aihas-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:1.80.0
+    ports: ["5678:5678"]
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: Asia/Manila
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./automation/n8n:/workflows:ro
+    restart: unless-stopped
+
+volumes:
+  aihas-data:
+  n8n-data:

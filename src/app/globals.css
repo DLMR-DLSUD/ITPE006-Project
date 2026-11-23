@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+:root {
+  --coral: #eb6848;
+  --peach: #d8a64a;
+  --butter: #eee6b2;
+  --mint: #8fb9aa;
+
+  --background: #f3f0e7;
+  --surface: #fcfbf7;
+  --surface-2: #eae6da;
+  --border: #d7d1c2;
+  --foreground: #202a28;
+  --muted: #66716d;
+  --faint: #8b928d;
+
+  --accent: #e66243;
+  --accent-ink: #fffaf4;
+  --accent-strong: #b63c27;
+  --accent-soft: #f7d7cb;
+
+  --good: #2f6857;
+  --good-soft: #d9e8df;
+  --warn: #79601c;
+  --warn-soft: #efe6bc;
+  --bad: #9c4039;
+  --bad-soft: #eed7d2;
+  --bar: #e66243;
+  --user-bubble: #243d38;
+  --user-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #241b1e;
+    --surface: #30252a;
+    --surface-2: #3a2d31;
+    --border: #4d3a3e;
+    --foreground: #fff3e6;
+    --muted: #e0c6bd;
+    --faint: #b49c95;
+
+    --accent: #de7272;
+    --accent-ink: #2a1414;
+    --accent-strong: #f4a3a3;
+    --accent-soft: #4d3433;
+
+    --good: #b4e4d6;
+    --good-soft: #27463f;
+    --warn: #fff6a9;
+    --warn-soft: #4a4426;
+    --bad: #f4a3a3;
+    --bad-soft: #4d2a2d;
+    --bar: #ffca88;
+    --user-bubble: #ffca88;
+    --user-ink: #2a1a14;
+  }
+}
+
+@theme inline {
+  --color-coral: var(--coral);
+  --color-peach: var(--peach);
+  --color-butter: var(--butter);
+  --color-mint: var(--mint);
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-user-bubble: var(--user-bubble);
+  --color-user-ink: var(--user-ink);
+  --font-sans: var(--font-nunito);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(rgba(32, 42, 40, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(32, 42, 40, 0.035) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  body {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.tile {
+  border-top: 3px solid var(--border) !important;
+  border-radius: 12px !important;
+}
+
+.tile:nth-child(4n + 1) { border-top-color: var(--coral) !important; }
+.tile:nth-child(4n + 2) { border-top-color: var(--peach) !important; }
+.tile:nth-child(4n + 3) { border-top-color: var(--good) !important; }
+.tile:nth-child(4n + 4) { border-top-color: var(--mint) !important; }
+
+.brand-slash {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid var(--foreground);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.08em;
+  box-shadow: 4px 4px 0 var(--foreground);
+}
+
+.brand-slash::before {
+  content: "";
+  position: absolute;
+  width: 52px;
+  height: 8px;
+  background: var(--accent);
+  transform: rotate(-38deg);
+}
+
+.brand-slash span {
+  position: relative;
+  z-index: 1;
+}
+
+.shell-card {
+  border-width: 1px;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(32, 42, 40, 0.055);
+}
+
+.section-label {
+  font-family: var(--font-geist-mono), monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.login-shell {
+  background:
+    linear-gradient(rgba(255, 250, 240, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 250, 240, 0.028) 1px, transparent 1px),
+    #202a28;
+  background-size: 36px 36px;
+}
+
+.login-input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid rgba(255, 250, 240, 0.12);
+  border-radius: 7px;
+  background: rgba(255, 250, 240, 0.045);
+  padding: 0 13px;
+  color: #fffaf0;
+  outline: none;
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.login-input::placeholder {
+  color: rgba(255, 250, 240, 0.28);
+}
+
+.login-input:focus {
+  border-color: #ffca88;
+  background: rgba(255, 250, 240, 0.07);
+  box-shadow: 0 0 0 3px rgba(255, 202, 136, 0.10);
+}
