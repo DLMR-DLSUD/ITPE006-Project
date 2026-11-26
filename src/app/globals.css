@@ -1,63 +1,74 @@
 @import "tailwindcss";
 
+/*
+ * AI-HAS IT — warm white & salmon, light theme only.
+ * Raw palette first, then semantic tokens. Legacy token names (coral, peach, butter, mint,
+ * user-bubble…) are kept and remapped so every screen picks up the new look.
+ */
 :root {
-  --coral: #eb6848;
-  --peach: #d8a64a;
-  --butter: #eee6b2;
-  --mint: #8fb9aa;
+  color-scheme: light;
 
-  --background: #f3f0e7;
-  --surface: #fcfbf7;
-  --surface-2: #eae6da;
-  --border: #d7d1c2;
-  --foreground: #202a28;
-  --muted: #66716d;
-  --faint: #8b928d;
+  /* palette */
+  --salmon: #fa8072;
+  --salmon-light: #ffd6cf;
+  --salmon-tint: #ffe4de;
+  --salmon-deep: #e0645a;
+  --salmon-ink: #a63d34; /* AA text on white and on light salmon */
+  --salmon-soft-end: #ffb4a2;
+  --panel: #fff8f6;
 
-  --accent: #e66243;
-  --accent-ink: #fffaf4;
-  --accent-strong: #b63c27;
-  --accent-soft: #f7d7cb;
+  /* surfaces & text */
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #fff8f6;
+  --border: #f1e4e1;
+  --border-strong: #e6d3cf;
+  --foreground: #1f1f1f;
+  --muted: #5f6368;
+  --faint: #6f757a; /* small secondary text, still AA on white */
+  --placeholder: #9aa0a6;
 
-  --good: #2f6857;
-  --good-soft: #d9e8df;
-  --warn: #79601c;
-  --warn-soft: #efe6bc;
-  --bad: #9c4039;
-  --bad-soft: #eed7d2;
-  --bar: #e66243;
-  --user-bubble: #243d38;
-  --user-ink: #ffffff;
-}
+  /* semantic */
+  --accent: var(--salmon);
+  --accent-ink: #1f1f1f; /* dark text on salmon fills (AA) */
+  --accent-strong: var(--salmon-ink);
+  --accent-soft: var(--salmon-tint);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #241b1e;
-    --surface: #30252a;
-    --surface-2: #3a2d31;
-    --border: #4d3a3e;
-    --foreground: #fff3e6;
-    --muted: #e0c6bd;
-    --faint: #b49c95;
+  --success: #34a853;
+  --warning: #f9ab00;
+  --error: #d93025;
+  --good: #137333;
+  --good-soft: #e6f4ea;
+  --warn: #8a5a00;
+  --warn-soft: #fef7e0;
+  --bad: #c5221f;
+  --bad-soft: #fce8e6;
 
-    --accent: #de7272;
-    --accent-ink: #2a1414;
-    --accent-strong: #f4a3a3;
-    --accent-soft: #4d3433;
+  /* legacy aliases */
+  --coral: var(--salmon);
+  --peach: var(--salmon-light);
+  --butter: var(--salmon-tint);
+  --mint: var(--good-soft);
+  --user-bubble: var(--salmon-tint);
+  --user-ink: #1f1f1f;
 
-    --good: #b4e4d6;
-    --good-soft: #27463f;
-    --warn: #fff6a9;
-    --warn-soft: #4a4426;
-    --bad: #f4a3a3;
-    --bad-soft: #4d2a2d;
-    --bar: #ffca88;
-    --user-bubble: #ffca88;
-    --user-ink: #2a1a14;
-  }
+  /* charts (validated pair, see dataviz palette check) */
+  --bar: #e0645a;
+  --series-1: #e0645a;
+  --series-2: #8a3b33;
+  --grid: #f1e4e1;
+
+  --shadow-soft: 0 1px 2px rgba(250, 128, 114, 0.08), 0 8px 24px rgba(250, 128, 114, 0.08);
+  --shadow-lift: 0 2px 6px rgba(250, 128, 114, 0.1), 0 16px 40px rgba(250, 128, 114, 0.12);
 }
 
 @theme inline {
+  --color-salmon: var(--salmon);
+  --color-salmon-light: var(--salmon-light);
+  --color-salmon-tint: var(--salmon-tint);
+  --color-salmon-deep: var(--salmon-deep);
+  --color-salmon-ink: var(--salmon-ink);
+  --color-panel: var(--panel);
   --color-coral: var(--coral);
   --color-peach: var(--peach);
   --color-butter: var(--butter);
@@ -66,13 +77,18 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
+  --color-placeholder: var(--placeholder);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
@@ -81,113 +97,184 @@
   --color-bad-soft: var(--bad-soft);
   --color-user-bubble: var(--user-bubble);
   --color-user-ink: var(--user-ink);
-  --font-sans: var(--font-nunito);
+  --font-sans: var(--font-google-sans), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-lift: var(--shadow-lift);
+}
+
+html,
+body {
+  background: var(--background);
 }
 
 body {
-  background-color: var(--background);
-  background-image:
-    linear-gradient(rgba(32, 42, 40, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(32, 42, 40, 0.035) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-attachment: fixed;
   color: var(--foreground);
-  font-family: var(--font-nunito), system-ui, sans-serif;
+  font-family: var(--font-google-sans), var(--font-inter), system-ui, sans-serif;
+  font-size: 15px;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  }
+::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--salmon-light);
+}
+
+:focus-visible {
+  outline: 2px solid var(--salmon-deep);
+  outline-offset: 2px;
 }
 
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-.tile {
-  border-top: 3px solid var(--border) !important;
-  border-radius: 12px !important;
-}
-
-.tile:nth-child(4n + 1) { border-top-color: var(--coral) !important; }
-.tile:nth-child(4n + 2) { border-top-color: var(--peach) !important; }
-.tile:nth-child(4n + 3) { border-top-color: var(--good) !important; }
-.tile:nth-child(4n + 4) { border-top-color: var(--mint) !important; }
-
-.brand-slash {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  overflow: hidden;
-  border: 1px solid var(--foreground);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--foreground);
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: -0.08em;
-  box-shadow: 4px 4px 0 var(--foreground);
-}
-
-.brand-slash::before {
-  content: "";
-  position: absolute;
-  width: 52px;
-  height: 8px;
-  background: var(--accent);
-  transform: rotate(-38deg);
-}
-
-.brand-slash span {
-  position: relative;
-  z-index: 1;
-}
-
 .shell-card {
-  border-width: 1px;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(32, 42, 40, 0.055);
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
 }
 
 .section-label {
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--muted);
 }
 
-.login-shell {
-  background:
-    linear-gradient(rgba(255, 250, 240, 0.028) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 250, 240, 0.028) 1px, transparent 1px),
-    #202a28;
-  background-size: 36px 36px;
+/* soft salmon glow behind hero content */
+.ai-glow {
+  background: radial-gradient(ellipse 60% 50% at 50% 42%, #ffe4de 0%, rgba(255, 228, 222, 0.55) 35%, rgba(255, 255, 255, 0) 72%);
 }
 
-.login-input {
-  width: 100%;
-  height: 48px;
-  border: 1px solid rgba(255, 250, 240, 0.12);
-  border-radius: 7px;
-  background: rgba(255, 250, 240, 0.045);
-  padding: 0 13px;
-  color: #fffaf0;
-  outline: none;
-  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+/* gradient wording ("IT help") — kept dark enough for AA large text */
+.gradient-text {
+  background: linear-gradient(90deg, #c2453b 0%, #e0645a 55%, #e9705f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.login-input::placeholder {
-  color: rgba(255, 250, 240, 0.28);
+/* logo mark "thinking": the tile breathes, the terminal cursor blinks */
+@keyframes mark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+}
+.mark-thinking {
+  animation: mark-breathe 1.6s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes cursor-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+.cursor-blink {
+  animation: cursor-blink 0.9s steps(1) infinite;
 }
 
-.login-input:focus {
-  border-color: #ffca88;
-  background: rgba(255, 250, 240, 0.07);
-  box-shadow: 0 0 0 3px rgba(255, 202, 136, 0.10);
+/* streamed words fade in */
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.word-in {
+  animation: word-in 380ms ease-out both;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.rise-in {
+  animation: rise-in 260ms ease-out both;
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.slide-in-right {
+  animation: slide-in-right 220ms ease-out both;
+}
+
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.slide-in-left {
+  animation: slide-in-left 220ms ease-out both;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+.shimmer-text {
+  background: linear-gradient(90deg, var(--muted) 30%, var(--salmon-deep) 50%, var(--muted) 70%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-thinking,
+  .cursor-blink,
+  .word-in,
+  .rise-in,
+  .slide-in-right,
+  .slide-in-left,
+  .shimmer-text {
+    animation: none;
+  }
+  .shimmer-text {
+    color: var(--muted);
+  }
 }

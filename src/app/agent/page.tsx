@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/components/api";
 import { RequireRole } from "@/components/session";
 import { RichText } from "@/components/rich-text";
-import { Badge, Button, Card, CONV_STATUS, cx, Empty, ErrorNote, inputCls, PRIORITY_TONE, Spinner, StatusBadge, Tabs, timeAgo } from "@/components/ui";
+import { Badge, Button, Card, CONV_STATUS, cx, Empty, ErrorNote, Icon, IconButton, inputCls, PageHeader, PRIORITY_TONE, LogoMark, Spinner, StatusBadge, Tabs, timeAgo } from "@/components/ui";
+import { Avatar } from "@/components/app-shell";
 import type { Conversation, PublicUser } from "@/lib/types";
 
 interface QueueItem {
@@ -40,12 +41,12 @@ interface AccessReq {
 }
 
 function Sla({ dueAt, responded, now }: { dueAt: string; responded: boolean; now: number }) {
-  if (responded) return <Badge tone="good">responded</Badge>;
+  if (responded) return <Badge tone="good" dot>Responded</Badge>;
   const ms = new Date(dueAt).getTime() - now;
   const m = Math.floor(Math.abs(ms) / 60000);
   const s = Math.floor((Math.abs(ms) % 60000) / 1000);
   const txt = `${m}:${String(s).padStart(2, "0")}`;
-  return ms < 0 ? <Badge tone="bad">SLA breached +{txt}</Badge> : <Badge tone={ms < 5 * 60000 ? "warn" : "mint"}>⏱ {txt} left</Badge>;
+  return ms < 0 ? <Badge tone="bad" dot>SLA breached +{txt}</Badge> : <Badge tone={ms < 5 * 60000 ? "warn" : "muted"}><Icon name="clock" size={13} /> <span className="tabular">{txt}</span> left</Badge>;
 }
 
 function Desk({ user }: { user: PublicUser }) {
@@ -162,59 +163,58 @@ function Desk({ user }: { user: PublicUser }) {
 
   const mine = conv?.status === "agent" && conv.agentName === user.name;
   const waiting = queue?.filter((q) => q.status === "waiting_agent").length ?? 0;
+  const selectedItem = queue?.find((q) => q.id === selected);
+  const lastMeta = conv?.messages.filter((m) => m.role === "assistant" && m.meta).at(-1)?.meta;
+  const intent = conv?.classification ?? lastMeta?.intent;
+  const confidence = lastMeta?.confidence;
 
   return (
-    <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="section-label mb-1 text-[10px] text-faint">Human operations / live queue</p>
-          <h1 className="text-2xl font-black tracking-tight">Agent desk</h1>
-          <p className="text-sm text-muted">Escalations land here live. Take over a chat, use copilot drafts, then resolve or hand back to the AI.</p>
-        </div>
+    <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 pb-6 pt-2 sm:px-6">
+      <PageHeader title="Agent workspace" subtitle="Escalations land here live. Take over, use Copilot suggestions, then resolve or hand back to the AI.">
         <Tabs
           tabs={[
-            { id: "queue", label: "Escalation queue", count: waiting },
-            { id: "approvals", label: "Approvals", count: approvals?.length ?? 0 },
+            { id: "queue", label: "Escalations", count: waiting, icon: "headset" },
+            { id: "approvals", label: "Approvals", count: approvals?.length ?? 0, icon: "check" },
           ]}
           value={tab}
           onChange={setTab}
         />
-      </div>
+      </PageHeader>
       {error && <ErrorNote error={error} />}
 
       {tab === "approvals" ? (
         <Card>
-          <h2 className="mb-1 font-extrabold">Access requests waiting for approval</h2>
-          <p className="mb-3 text-sm text-muted">You approve as the requester&apos;s manager delegate. Requesters are emailed and see the decision in chat.</p>
+          <h2 className="text-lg font-medium">Access requests waiting for approval</h2>
+          <p className="mb-4 text-sm text-muted">You approve as the requester&apos;s manager delegate. Requesters are emailed and see the decision in chat.</p>
           {!approvals ? (
             <Spinner />
           ) : approvals.length === 0 ? (
-            <Empty icon="✅" title="All caught up" />
+            <Empty title="All caught up">No access requests are waiting.</Empty>
           ) : (
-            <ul className="divide-y-2 divide-border">
+            <ul className="space-y-3">
               {approvals.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="font-bold">
-                      <span className="font-mono text-xs text-muted">{a.id}</span> {a.title}
-                    </p>
-                    <p className="text-sm text-muted">
-                      {a.requester?.name} · {a.requester?.department} · {timeAgo(a.createdAt, now)}
-                    </p>
-                    <p className="text-sm">{a.description}</p>
+                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-panel/60 p-4">
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
+                      <Icon name="package" size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-medium">
+                        {a.title} <span className="font-mono text-xs font-normal text-muted">{a.externalKey ?? a.id}</span>
+                      </p>
+                      <p className="text-sm text-muted">
+                        {a.requester?.name} · {a.requester?.department} · {timeAgo(a.createdAt, now)}
+                      </p>
+                      <p className="mt-1 text-sm">{a.description}</p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      className={cx(inputCls, "w-44 py-1")}
-                      placeholder="Note (optional)"
-                      value={notes[a.id] ?? ""}
-                      onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })}
-                    />
+                    <input className={cx(inputCls, "w-48 rounded-full")} placeholder="Note (optional)" value={notes[a.id] ?? ""} onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })} />
                     <Button size="sm" variant="mint" disabled={busy} onClick={() => decide(a.id, "approve")}>
-                      Approve
+                      <Icon name="check" size={16} /> Approve
                     </Button>
                     <Button size="sm" variant="danger" disabled={busy} onClick={() => decide(a.id, "reject")}>
-                      Reject
+                      <Icon name="x" size={16} /> Reject
                     </Button>
                   </div>
                 </li>
@@ -223,58 +223,67 @@ function Desk({ user }: { user: PublicUser }) {
           )}
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)_20rem]">
-          <Card className="p-2">
-            <p className="px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-faint">Queue (priority → age)</p>
-            {!queue ? (
-              <div className="p-2">
-                <Spinner />
-              </div>
-            ) : queue.length === 0 ? (
-              <Empty icon="🌼" title="Queue is empty">
-                No one is waiting for an agent.
-              </Empty>
-            ) : (
-              <ul className="space-y-1">
-                {queue.map((q) => (
-                  <li key={q.id}>
-                    <button
-                      onClick={() => setSelected(q.id)}
-                      className={cx("w-full rounded-2xl px-2.5 py-2 text-left transition hover:bg-surface-2", selected === q.id && "bg-butter text-user-ink")}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Badge tone={PRIORITY_TONE[q.priority]}>{q.priority}</Badge>
-                        <span className="line-clamp-1 text-sm font-bold">{q.title}</span>
-                      </span>
-                      <span className="mt-1 block text-xs text-muted">
-                        {q.user?.name} · {q.category}
-                        {q.sentiment === "negative" && " · 😟 frustrated"}
-                      </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1">
-                        <StatusBadge map={CONV_STATUS} value={q.status} />
-                        <Sla dueAt={q.dueAt} responded={q.responded} now={now} />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+        <div className="grid gap-4 lg:h-[calc(100dvh-180px)] lg:min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+          {/* queue */}
+          <section className="flex min-h-0 flex-col rounded-[20px] border border-border bg-panel/60" aria-label="Escalated tickets">
+            <div className="flex items-center justify-between px-4 pb-2 pt-4">
+              <h2 className="text-sm font-medium">Queue</h2>
+              <span className="text-xs text-muted">priority → age</span>
+            </div>
+            <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+              {!queue ? (
+                <div className="p-3">
+                  <Spinner />
+                </div>
+              ) : queue.length === 0 ? (
+                <Empty title="Queue is empty">No one is waiting for an agent.</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {queue.map((q) => (
+                    <li key={q.id}>
+                      <button
+                        onClick={() => setSelected(q.id)}
+                        aria-current={selected === q.id ? "true" : undefined}
+                        className={cx(
+                          "w-full rounded-2xl border p-3 text-left transition-colors",
+                          selected === q.id ? "border-salmon-light bg-white shadow-soft ring-2 ring-salmon-light" : "border-transparent bg-white/70 hover:border-border hover:bg-white",
+                        )}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Badge tone={PRIORITY_TONE[q.priority]}>{q.priority}</Badge>
+                          <span className="line-clamp-1 text-sm font-medium">{q.title}</span>
+                        </span>
+                        <span className="mt-1.5 block truncate text-xs text-muted">
+                          {q.user?.name} · {q.category}
+                          {q.sentiment === "negative" && " · frustrated"}
+                        </span>
+                        <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <StatusBadge map={CONV_STATUS} value={q.status} />
+                          <Sla dueAt={q.dueAt} responded={q.responded} now={now} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
 
-          <Card className="flex min-h-[65vh] flex-col p-0">
+          {/* live conversation */}
+          <section className="flex min-h-[60vh] flex-col rounded-[20px] border border-border bg-white shadow-soft lg:min-h-0" aria-label="Conversation">
             {!selected || !conv ? (
-              <div className="grid flex-1 place-items-center">{selected ? <Spinner /> : <Empty icon="👈" title="Pick a conversation from the queue" />}</div>
+              <div className="grid flex-1 place-items-center">{selected ? <Spinner /> : <Empty title="Pick a conversation from the queue">The full AI transcript and Copilot suggestions appear here.</Empty>}</div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3">
                   <div className="min-w-0">
-                    <p className="truncate font-extrabold">{conv.title}</p>
-                    <p className="text-xs text-muted">
-                      {conv.requester?.name} &lt;{conv.requester?.email}&gt; · {conv.requester?.department}
-                      {conv.escalationReason && ` · reason: ${conv.escalationReason}`}
+                    <p className="truncate font-medium">{conv.title}</p>
+                    <p className="truncate text-xs text-muted">
+                      {conv.requester?.name} · {conv.requester?.department}
+                      {conv.escalationReason && ` · ${conv.escalationReason}`}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge map={CONV_STATUS} value={conv.status} />
                     {conv.status === "waiting_agent" && (
                       <Button size="sm" variant="primary" disabled={busy} onClick={() => op("takeover")}>
@@ -283,102 +292,190 @@ function Desk({ user }: { user: PublicUser }) {
                     )}
                     {(conv.status === "agent" || conv.status === "waiting_agent") && (
                       <Button size="sm" disabled={busy} onClick={() => op("handback")}>
-                        Hand back to AI
+                        <LogoMark size={14} /> Hand back to AI
                       </Button>
                     )}
                     {conv.status !== "resolved" && (
                       <Button size="sm" variant="mint" disabled={busy} onClick={() => op("resolve")}>
-                        ✓ Resolve
+                        <Icon name="check" size={16} /> Resolve
                       </Button>
                     )}
                   </div>
                 </div>
-                <div className="max-h-[55vh] flex-1 space-y-3 overflow-y-auto px-4 py-3">
-                  {conv.messages.map((m) =>
-                    m.role === "system" ? (
-                      <p key={m.id} className="mx-auto max-w-[90%] rounded-full bg-surface-2 px-3 py-1 text-center text-xs text-muted">
-                        {m.content}
-                      </p>
-                    ) : (
-                      <div key={m.id} className={cx("flex", m.role === "user" ? "justify-start" : "justify-end")}>
-                        <div
-                          className={cx(
-                            "max-w-[85%] rounded-3xl px-4 py-2 text-sm",
-                            m.role === "user" ? "rounded-bl-md bg-user-bubble text-user-ink" : m.role === "agent" ? "rounded-br-md border-2 border-mint bg-surface" : "rounded-br-md border-2 border-border bg-surface-2",
-                          )}
-                        >
-                          <p className="mb-0.5 text-[11px] font-bold opacity-70">
-                            {m.role === "user" ? conv.requester?.name : m.role === "agent" ? m.authorName : "AI assistant"} · {timeAgo(m.createdAt, now)}
+                <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+                  {conv.messages.map((m) => {
+                    if (m.role === "system")
+                      return (
+                        <p key={m.id} className="mx-auto w-fit max-w-[90%] rounded-full bg-panel px-4 py-1.5 text-center text-xs text-muted">
+                          {m.content}
+                        </p>
+                      );
+                    if (m.role === "user")
+                      return (
+                        <div key={m.id} className="flex gap-3">
+                          <Avatar name={conv.requester?.name ?? "User"} size={28} />
+                          <div className="min-w-0 max-w-[85%]">
+                            <p className="mb-1 text-[11px] text-muted">
+                              {conv.requester?.name} · {timeAgo(m.createdAt, now)}
+                            </p>
+                            <div className="whitespace-pre-wrap break-words rounded-[18px] rounded-tl-md border border-border bg-panel px-4 py-2.5 text-sm">{m.content}</div>
+                          </div>
+                        </div>
+                      );
+                    const agent = m.role === "agent";
+                    return (
+                      <div key={m.id} className={cx("flex gap-3", agent && "flex-row-reverse")}>
+                        {agent ? (
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-salmon-light text-salmon-ink">
+                            <Icon name="headset" size={14} />
+                          </span>
+                        ) : (
+                          <LogoMark size={24} className="mt-0.5" />
+                        )}
+                        <div className={cx("min-w-0 max-w-[85%]", agent && "text-right")}>
+                          <p className="mb-1 text-[11px] text-muted">
+                            {agent ? m.authorName : "AI-HAS IT"} · {timeAgo(m.createdAt, now)}
+                            {m.meta && ` · ${Math.round(m.meta.confidence * 100)}%`}
                           </p>
-                          <RichText text={m.content} />
-                          {m.feedback && <p className="mt-1 text-xs">{m.feedback.rating === "up" ? "👍" : "👎"} {m.feedback.comment}</p>}
+                          <div className={cx("text-left text-sm", agent ? "rounded-[18px] rounded-tr-md bg-salmon-tint px-4 py-2.5" : "")}>
+                            <RichText text={m.content} />
+                          </div>
+                          {m.feedback && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted">
+                              <Icon name={m.feedback.rating === "up" ? "thumbsUp" : "thumbsDown"} size={13} /> {m.feedback.comment}
+                            </p>
+                          )}
                         </div>
                       </div>
-                    ),
-                  )}
+                    );
+                  })}
                   <div ref={endRef} />
                 </div>
-                <form onSubmit={sendReply} className="flex gap-2 border-t-2 border-border p-3">
-                  <textarea
-                    rows={2}
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    disabled={!mine}
-                    aria-label="Reply"
-                    placeholder={mine ? "Reply to the employee…" : "Take over the conversation to reply"}
-                    className={cx(inputCls, "flex-1")}
-                  />
-                  <Button variant="primary" disabled={!mine || busy || !reply.trim()} type="submit">
-                    Send
-                  </Button>
+                <form onSubmit={sendReply} className="p-3">
+                  <div className="flex items-end gap-2 rounded-[28px] border border-border bg-white p-2 shadow-soft focus-within:border-salmon-light">
+                    <textarea
+                      rows={2}
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      disabled={!mine}
+                      aria-label="Reply"
+                      placeholder={mine ? "Reply to the employee…" : "Take over the conversation to reply"}
+                      className="scrollbar-thin min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none disabled:cursor-not-allowed"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!mine || busy || !reply.trim()}
+                      aria-label="Send reply"
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-deep text-white transition hover:bg-[#d4574d] disabled:bg-[#f1f3f4] disabled:text-placeholder"
+                    >
+                      <Icon name="send" size={20} strokeWidth={2} />
+                    </button>
+                  </div>
                 </form>
               </>
             )}
-          </Card>
+          </section>
 
-          <Card className="space-y-3">
+          {/* copilot */}
+          <aside className="scrollbar-thin min-h-0 space-y-4 overflow-y-auto rounded-[20px] border border-border bg-panel/60 p-4 lg:col-span-2 xl:col-span-1" aria-label="AI Copilot">
             <div className="flex items-center justify-between">
-              <h2 className="font-extrabold">✨ Copilot</h2>
-              {selected && (
-                <Button size="sm" variant="ghost" onClick={() => loadCopilot(selected)} disabled={copilotLoading}>
-                  ↻
-                </Button>
-              )}
+              <h2 className="flex items-center gap-2 font-medium">
+                <LogoMark size={18} thinking={copilotLoading} /> AI Copilot
+              </h2>
+              {selected && <IconButton icon="refresh" label="Refresh suggestions" size={34} iconSize={17} onClick={() => loadCopilot(selected)} disabled={copilotLoading} />}
             </div>
-            {!selected ? (
-              <p className="text-sm text-muted">Suggestions appear for the selected conversation.</p>
-            ) : copilotLoading && !copilot ? (
-              <Spinner label="Drafting…" />
-            ) : copilot ? (
+            {!selected || !conv ? (
+              <p className="text-sm text-muted">Select a conversation to see intent, confidence, a suggested reply and relevant KB articles.</p>
+            ) : (
               <>
-                <div>
-                  <p className="mb-1 text-xs font-bold text-muted">Suggested reply ({copilot.model})</p>
-                  <div className="max-h-60 overflow-y-auto whitespace-pre-wrap rounded-2xl bg-butter p-3 text-sm text-user-ink">{copilot.draft}</div>
-                  <Button size="sm" variant="primary" className="mt-2" disabled={!mine} onClick={() => setReply(copilot.draft)}>
-                    Use draft
-                  </Button>
-                  {!mine && <p className="mt-1 text-xs text-faint">Take over to use drafts.</p>}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-white p-3">
+                    <p className="text-xs text-muted">Detected intent</p>
+                    <p className="mt-0.5 text-sm font-medium capitalize">{intent ? intent.intent.replace(/_/g, " ") : "—"}</p>
+                    {intent && (
+                      <p className="mt-1 text-xs text-muted">
+                        {intent.category} · {intent.priority}
+                      </p>
+                    )}
+                  </div>
+                  <div className="rounded-2xl bg-white p-3">
+                    <p className="text-xs text-muted">AI confidence</p>
+                    <p className="tabular mt-0.5 text-sm font-medium">{confidence !== undefined ? `${Math.round(confidence * 100)}%` : "—"}</p>
+                    {confidence !== undefined && (
+                      <div className="mt-2 h-1.5 rounded-full bg-border" aria-hidden>
+                        <div className="h-1.5 rounded-full bg-salmon-deep" style={{ width: `${Math.round(confidence * 100)}%` }} />
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <p className="mb-1 text-xs font-bold text-muted">Relevant KB articles</p>
-                  <ul className="space-y-2">
-                    {copilot.articles.map((a) => (
-                      <li key={a.n}>
-                        <details className="rounded-2xl bg-surface-2 p-2 text-sm">
-                          <summary className="cursor-pointer font-semibold">
-                            {a.title.replace(/ SOP$/, "")} › {a.section}
-                          </summary>
-                          <p className="mt-1 whitespace-pre-wrap text-xs">{a.text}</p>
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
+
+                <div className="rounded-2xl bg-white p-3">
+                  <p className="mb-2 text-xs text-muted">Suggested reply{copilot ? ` · ${copilot.model}` : ""}</p>
+                  {copilotLoading && !copilot ? (
+                    <Spinner label="Drafting…" />
+                  ) : copilot ? (
+                    <>
+                      <div className="scrollbar-thin max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border-l-4 border-salmon bg-panel p-3 text-sm">{copilot.draft}</div>
+                      <div className="mt-2 flex items-center gap-2">
+                        <Button size="sm" variant="tonal" disabled={!mine} onClick={() => setReply(copilot.draft)}>
+                          Use draft
+                        </Button>
+                        {!mine && <span className="text-xs text-muted">Take over to use drafts.</span>}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted">No suggestion available.</p>
+                  )}
+                </div>
+
+                {copilot && copilot.articles.length > 0 && (
+                  <div>
+                    <p className="mb-2 px-1 text-xs text-muted">Retrieved KB articles</p>
+                    <ul className="space-y-2">
+                      {copilot.articles.map((a) => (
+                        <li key={a.n}>
+                          <details className="group rounded-2xl bg-white p-3 text-sm">
+                            <summary className="flex cursor-pointer list-none items-start gap-2">
+                              <Icon name="file" size={16} className="mt-0.5 text-salmon-ink" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block font-medium">{a.title}</span>
+                                <span className="block text-xs text-muted">{a.section}</span>
+                              </span>
+                              <Icon name="chevronDown" size={16} className="mt-0.5 text-muted transition group-open:rotate-180" />
+                            </summary>
+                            <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted">{a.text}</p>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="rounded-2xl bg-white p-3 text-sm">
+                  <p className="mb-2 text-xs text-muted">Requester</p>
+                  <div className="flex items-center gap-3">
+                    <Avatar name={conv.requester?.name ?? "User"} size={36} />
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{conv.requester?.name ?? "Unknown"}</p>
+                      <p className="truncate text-xs text-muted">{conv.requester?.email}</p>
+                    </div>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                    <dt className="text-muted">Department</dt>
+                    <dd>{conv.requester?.department ?? "—"}</dd>
+                    <dt className="text-muted">Sentiment</dt>
+                    <dd className="capitalize">{selectedItem?.sentiment ?? intent?.sentiment ?? "—"}</dd>
+                    {conv.escalationReason && (
+                      <>
+                        <dt className="text-muted">Escalated</dt>
+                        <dd>{conv.escalationReason}</dd>
+                      </>
+                    )}
+                  </dl>
                 </div>
               </>
-            ) : (
-              <p className="text-sm text-muted">No suggestions available.</p>
             )}
-          </Card>
+          </aside>
         </div>
       )}
     </main>

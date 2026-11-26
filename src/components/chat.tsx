@@ -2,34 +2,31 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, streamSSE } from "./api";
+import { CONVERSATIONS_CHANGED } from "./app-shell";
 import { RichText } from "./rich-text";
-import { Badge, Button, CONV_STATUS, cx, ErrorNote, inputCls, StatusBadge, timeAgo } from "./ui";
+import { Badge, Button, CONV_STATUS, cx, ErrorNote, Icon, IconButton, inputCls, LogoMark, StatusBadge, type IconName } from "./ui";
+import { SLA_MINUTES } from "@/lib/sla";
 import type { Citation, Conversation, Message, ProposedAction, PublicUser } from "@/lib/types";
 
 type ConvView = Conversation & { agentName?: string };
-interface ConvListItem {
-  id: string;
-  title: string;
-  status: Conversation["status"];
-  updatedAt: string;
-  lastMessage: string;
-}
 
-const QUICK = [
-  { label: "Reset password", text: "I forgot my password, please reset it" },
-  { label: "VPN diagnostics", text: "My VPN is not connecting on Windows, error 809" },
-  { label: "Request software", text: "I need access to Tableau for the quarterly sales dashboard" },
-  { label: "Check ticket status", text: "What's the status of my tickets?" },
+const MAX_LEN = 2000;
+
+const SUGGESTIONS: { label: string; text: string; icon: IconName }[] = [
+  { label: "Reset my password", text: "I forgot my password, please reset it", icon: "key" },
+  { label: "Request software access", text: "I need access to Tableau for the quarterly sales dashboard", icon: "package" },
+  { label: "My VPN won't connect", text: "My VPN is not connecting on Windows, error 809", icon: "wifi" },
+  { label: "Check my ticket status", text: "What's the status of my tickets?", icon: "ticket" },
 ];
 
-const ACTION_LABEL: Record<ProposedAction["type"], string> = {
-  reset_password: "Password reset",
-  unlock_account: "Account unlock",
-  request_software_access: "Access request",
-  create_ticket: "Support ticket",
-  escalate_to_human: "Human handoff",
-  get_ticket_status: "Ticket status",
-  run_vpn_diagnostics: "VPN diagnostics",
+const ACTION_META: Record<ProposedAction["type"], { label: string; icon: IconName }> = {
+  reset_password: { label: "Password reset", icon: "key" },
+  unlock_account: { label: "Account unlock", icon: "lock" },
+  request_software_access: { label: "Software access request", icon: "package" },
+  create_ticket: { label: "Jira ticket", icon: "ticket" },
+  escalate_to_human: { label: "Human handoff", icon: "headset" },
+  get_ticket_status: { label: "Ticket status", icon: "search" },
+  run_vpn_diagnostics: { label: "VPN diagnostics", icon: "wifi" },
 };
 
 const FIELD_LABEL: Record<string, string> = {
@@ -59,12 +56,63 @@ const ACTION_STATUS: Record<ProposedAction["status"], [string, "accent" | "muted
   rejected: ["Rejected", "bad"],
 };
 
+/* ------------------------------------------------------------------ steps */
+
+type StepState = "done" | "active" | "todo" | "error" | "stopped";
+
+function stepsFor(status: ProposedAction["status"]): { label: string; state: StepState }[] {
+  const L = ["Verifying", status === "pending_approval" ? "Awaiting approval" : "Executing", "Done"];
+  const s: Record<ProposedAction["status"], StepState[]> = {
+    proposed: ["active", "todo", "todo"],
+    executing: ["done", "active", "todo"],
+    pending_approval: ["done", "active", "todo"],
+    approved: ["done", "done", "active"],
+    completed: ["done", "done", "done"],
+    failed: ["done", "error", "todo"],
+    cancelled: ["stopped", "todo", "todo"],
+    rejected: ["done", "error", "todo"],
+  };
+  return L.map((label, i) => ({ label, state: s[status][i] }));
+}
+
+function Steps({ status }: { status: ProposedAction["status"] }) {
+  const steps = stepsFor(status);
+  return (
+    <ol className="my-3 flex items-center gap-2" aria-label="Progress">
+      {steps.map((st, i) => (
+        <li key={st.label} className="flex min-w-0 flex-1 items-center gap-2">
+          <span
+            className={cx(
+              "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-medium",
+              st.state === "done" && "bg-salmon text-accent-ink",
+              st.state === "active" && "bg-salmon-tint text-salmon-ink ring-2 ring-salmon",
+              st.state === "todo" && "bg-[#f1f3f4] text-muted",
+              st.state === "error" && "bg-bad-soft text-bad",
+              st.state === "stopped" && "bg-[#f1f3f4] text-muted",
+            )}
+          >
+            {st.state === "done" ? <Icon name="check" size={14} strokeWidth={2.25} /> : st.state === "error" ? <Icon name="x" size={14} strokeWidth={2.25} /> : st.state === "active" ? <span className="h-2 w-2 animate-pulse rounded-full bg-salmon-deep" /> : i + 1}
+          </span>
+          <span className={cx("truncate text-xs", st.state === "active" ? "font-medium text-salmon-ink" : st.state === "error" ? "text-bad" : st.state === "done" ? "text-foreground" : "text-muted")}>
+            {st.label}
+            <span className="sr-only"> ({st.state})</span>
+          </span>
+          {i < steps.length - 1 && <span aria-hidden className={cx("h-px min-w-3 flex-1", steps[i + 1].state === "todo" || steps[i + 1].state === "stopped" ? "bg-border" : "bg-salmon")} />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ------------------------------------------------------------- action card */
+
 function ActionCard({ action, user, onDecide }: { action: ProposedAction; user: PublicUser; onDecide: (a: ProposedAction, d: "confirm" | "cancel", edits: Record<string, string>) => Promise<void> }) {
   const [edits, setEdits] = useState<Record<string, string>>(action.args);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const editable = action.status === "proposed";
   const [label, tone] = ACTION_STATUS[action.status];
+  const meta = ACTION_META[action.type];
 
   const decide = async (d: "confirm" | "cancel") => {
     setBusy(true);
@@ -78,41 +126,53 @@ function ActionCard({ action, user, onDecide }: { action: ProposedAction; user: 
     }
   };
 
+  const fields = Object.keys(action.args).filter((k) => !(k === "user_email" && user.role === "employee") && k !== "reason");
+
   return (
-    <div className="mt-3 rounded-2xl border-2 border-border bg-surface-2 p-3 text-sm">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-bold">{ACTION_LABEL[action.type]}</span>
-        <Badge tone={tone}>{label}</Badge>
+    <div className="rise-in mt-4 rounded-[20px] border border-border bg-white p-4 shadow-soft">
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
+          <Icon name={meta.icon} size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">{editable ? `${meta.label} ready` : meta.label}</p>
+            <Badge tone={tone} dot>
+              {label}
+            </Badge>
+          </div>
+          <p className="mt-0.5 text-sm text-muted">{editable ? action.confirmPrompt : action.summary}</p>
+        </div>
       </div>
-      {editable ? <p className="font-semibold">{action.confirmPrompt}</p> : null}
-      <p className="text-muted">{action.summary}</p>
+
+      {action.type !== "get_ticket_status" && <Steps status={action.status} />}
+
       {editable && (
-        <div className="mt-3 grid gap-2">
-          {Object.keys(action.args)
-            .filter((k) => !(k === "user_email" && user.role === "employee") && k !== "reason")
-            .map((k) => (
-              <label key={k} className="grid gap-1">
-                <span className="text-xs font-semibold text-muted">{FIELD_LABEL[k] ?? k}</span>
-                {ENUMS[k] ? (
-                  <select value={edits[k]} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} className={inputCls}>
-                    {ENUMS[k].map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </select>
-                ) : k === "description" || k === "justification" ? (
-                  <textarea
-                    value={edits[k]}
-                    rows={2}
-                    placeholder={k === "justification" ? "Why do you need it? (required)" : ""}
-                    onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
-                    className={inputCls}
-                  />
-                ) : (
-                  <input value={edits[k]} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} className={inputCls} />
-                )}
-              </label>
-            ))}
-          <div className="mt-1 flex flex-wrap gap-2">
+        <div className="grid gap-3">
+          {editable && action.summary && <p className="text-sm">{action.summary}</p>}
+          {fields.map((k) => (
+            <label key={k} className="grid gap-1.5">
+              <span className="text-xs font-medium text-muted">{FIELD_LABEL[k] ?? k}</span>
+              {ENUMS[k] ? (
+                <select value={edits[k]} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} className={inputCls}>
+                  {ENUMS[k].map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </select>
+              ) : k === "description" || k === "justification" ? (
+                <textarea
+                  value={edits[k]}
+                  rows={2}
+                  placeholder={k === "justification" ? "Why do you need it? (required)" : ""}
+                  onChange={(e) => setEdits({ ...edits, [k]: e.target.value })}
+                  className={inputCls}
+                />
+              ) : (
+                <input value={edits[k]} onChange={(e) => setEdits({ ...edits, [k]: e.target.value })} className={inputCls} />
+              )}
+            </label>
+          ))}
+          <div className="flex flex-wrap gap-2 pt-1">
             <Button variant="primary" disabled={busy} onClick={() => decide("confirm")}>
               {busy ? "Working…" : "Confirm"}
             </Button>
@@ -122,9 +182,9 @@ function ActionCard({ action, user, onDecide }: { action: ProposedAction; user: 
           </div>
         </div>
       )}
-      {error && <p className="mt-2 text-xs font-semibold text-bad">{error}</p>}
+      {error && <p className="mt-2 text-xs font-medium text-bad">{error}</p>}
       {action.result && (
-        <div className="mt-2 border-t-2 border-border pt-2">
+        <div className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
           <RichText text={action.result} />
         </div>
       )}
@@ -132,42 +192,299 @@ function ActionCard({ action, user, onDecide }: { action: ProposedAction; user: 
   );
 }
 
-function Feedback({ msg, onRate }: { msg: Message; onRate: (m: Message, r: "up" | "down", comment?: string) => Promise<void> }) {
+/* --------------------------------------------------------- message actions */
+
+function MessageActions({ msg, canRate, canRegenerate, onRate, onRegenerate }: { msg: Message; canRate: boolean; canRegenerate: boolean; onRate: (m: Message, r: "up" | "down", comment?: string) => Promise<void>; onRegenerate: () => void }) {
   const [commenting, setCommenting] = useState(false);
   const [comment, setComment] = useState("");
-  if (msg.feedback) {
-    return (
-      <p className="mt-2 text-xs text-muted">
-        {msg.feedback.rating === "up" ? "💚 Thanks! Marked as solved." : "Thanks for the feedback. Try “Talk to a human” if you still need help."}
-      </p>
-    );
-  }
+  const [copied, setCopied] = useState(false);
+  const rated = msg.feedback?.rating;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
   return (
-    <div className="mt-2 text-xs">
-      {!commenting ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-muted">Did this help?</span>
-          <Button size="sm" variant="mint" onClick={() => onRate(msg, "up")} aria-label="Helpful">
-            👍 Yes
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setCommenting(true)} aria-label="Not helpful">
-            👎 No
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What was missing? (optional)" className={cx(inputCls, "max-w-xs py-1")} maxLength={500} />
-          <Button size="sm" variant="primary" onClick={() => onRate(msg, "down", comment)}>
+    <div className="mt-2">
+      <div className="-ml-2 flex flex-wrap items-center gap-0.5">
+        {canRate && (
+          <>
+            <IconButton icon="thumbsUp" label={rated === "up" ? "Marked helpful" : "Helpful"} size={34} iconSize={17} active={rated === "up"} disabled={Boolean(rated)} onClick={() => onRate(msg, "up")} />
+            <IconButton icon="thumbsDown" label={rated === "down" ? "Marked not helpful" : "Not helpful"} size={34} iconSize={17} active={rated === "down" || commenting} disabled={Boolean(rated)} onClick={() => setCommenting((c) => !c)} />
+          </>
+        )}
+        <IconButton icon={copied ? "check" : "copy"} label={copied ? "Copied" : "Copy"} size={34} iconSize={17} onClick={copy} />
+        {canRegenerate && <IconButton icon="refresh" label="Regenerate" size={34} iconSize={17} onClick={onRegenerate} />}
+        {rated && <span className="ml-2 text-xs text-muted">{rated === "up" ? "Thanks — marked as solved." : "Thanks for the feedback. You can ask for a human agent anytime."}</span>}
+      </div>
+      {commenting && !rated && (
+        <form
+          className="rise-in mt-2 flex max-w-md items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onRate(msg, "down", comment).then(() => setCommenting(false));
+          }}
+        >
+          <input autoFocus value={comment} onChange={(e) => setComment(e.target.value)} placeholder="What was missing? (optional)" className={cx(inputCls, "rounded-full")} maxLength={500} />
+          <Button size="sm" variant="primary" type="submit">
             Send
           </Button>
-        </div>
+        </form>
       )}
     </div>
   );
 }
 
-export function Chat({ user, compact = false }: { user: PublicUser; compact?: boolean }) {
-  const [list, setList] = useState<ConvListItem[]>([]);
+/** Streamed text: each new word mounts with a fade. Markdown is applied once the turn completes. */
+function StreamText({ text }: { text: string }) {
+  const parts = text.split(/(\s+)/);
+  return (
+    <p className="whitespace-pre-wrap leading-7">
+      {parts.map((p, i) => (/^\s+$/.test(p) ? p : <span key={i} className="word-in">{p}</span>))}
+    </p>
+  );
+}
+
+/* --------------------------------------------------------------- composer */
+
+interface SpeechRec {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start: () => void;
+  stop: () => void;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+}
+
+function getSpeech(): (new () => SpeechRec) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+function Composer({ value, onChange, onSend, busy, placeholder, large, autoFocus }: { value: string; onChange: (v: string) => void; onSend: () => void; busy: boolean; placeholder: string; large?: boolean; autoFocus?: boolean }) {
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recRef = useRef<SpeechRec | null>(null);
+  const [listening, setListening] = useState(false);
+  const [speechOk, setSpeechOk] = useState(false);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    const t = setTimeout(() => setSpeechOk(Boolean(getSpeech())), 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    const ta = taRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`;
+  }, [value]);
+
+  useEffect(() => () => recRef.current?.stop(), []);
+
+  const toggleMic = () => {
+    if (listening) {
+      recRef.current?.stop();
+      return;
+    }
+    const Ctor = getSpeech();
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.lang = navigator.language || "en-US";
+    rec.interimResults = false;
+    rec.continuous = false;
+    const base = value;
+    rec.onresult = (e) => {
+      const said = Array.from(e.results)
+        .map((r) => r[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+      if (said) onChange((base ? `${base} ` : "") + said);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      setNote("Voice input isn't available here.");
+    };
+    recRef.current = rec;
+    setNote("");
+    setListening(true);
+    rec.start();
+  };
+
+  const attach = async (file: File) => {
+    setNote("");
+    if (file.size > 512 * 1024) return setNote("That file is too large. Attach a log under 512 KB.");
+    const text = (await file.text()).replace(/\r/g, "").trim();
+    const header = `\n\n--- ${file.name} (excerpt) ---\n`;
+    const room = MAX_LEN - value.length - header.length;
+    if (room < 80) return setNote("Your message is too long to add a log excerpt.");
+    const excerpt = text.length > room ? text.slice(-room) : text; // keep the end of the log, where errors usually are
+    onChange(value + header + excerpt);
+    if (text.length > room) setNote(`Added the last ${room} characters of ${file.name}.`);
+    taRef.current?.focus();
+  };
+
+  return (
+    <div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSend();
+        }}
+        className={cx(
+          "flex items-end gap-1 rounded-[32px] border border-border bg-white p-2 shadow-soft transition focus-within:border-salmon-light focus-within:shadow-lift",
+          large && "sm:p-2.5",
+        )}
+      >
+        <IconButton icon="plus" label="Attach a log file (.txt, .log)" onClick={() => fileRef.current?.click()} className="mb-0.5" />
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".txt,.log,.csv,.json,text/plain"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) attach(f);
+            e.target.value = "";
+          }}
+        />
+        <label className="min-w-0 flex-1">
+          <span className="sr-only">Message</span>
+          <textarea
+            ref={taRef}
+            rows={1}
+            autoFocus={autoFocus}
+            value={value}
+            maxLength={MAX_LEN}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                onSend();
+              }
+            }}
+            placeholder={placeholder}
+            className={cx("scrollbar-thin block w-full resize-none bg-transparent px-2 text-foreground outline-none", large ? "py-[11px] text-base" : "py-[10px] text-[15px]")}
+          />
+        </label>
+        {speechOk && <IconButton icon={listening ? "stop" : "mic"} label={listening ? "Stop dictation" : "Dictate"} active={listening} onClick={toggleMic} className="mb-0.5" />}
+        <button
+          type="submit"
+          disabled={busy || !value.trim()}
+          aria-label="Send"
+          title="Send"
+          className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-deep text-white transition hover:bg-[#d4574d] active:bg-salmon-ink disabled:bg-[#f1f3f4] disabled:text-placeholder"
+        >
+          <Icon name="send" size={20} strokeWidth={2} />
+        </button>
+      </form>
+      <p className="mt-2 flex items-center justify-center gap-1.5 px-4 text-center text-xs text-muted">
+        <Icon name="shield" size={14} />
+        {note || "Sensitive info like passwords is automatically redacted."}
+      </p>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- banner */
+
+function EscalationBanner({ conv }: { conv: ConvView }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (conv.status === "agent") {
+    return (
+      <div className="rise-in flex items-center gap-3 rounded-[20px] border border-salmon-light bg-salmon-tint/60 px-4 py-3 text-sm">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-salmon-ink">
+          <Icon name="headset" size={18} />
+        </span>
+        <span>
+          You&apos;re now chatting with <b className="font-medium">{conv.agentName ?? "an IT agent"}</b>. AI-HAS is paused while they help you.
+        </span>
+      </div>
+    );
+  }
+  const priority = conv.classification?.priority ?? "P3";
+  const due = new Date(conv.escalatedAt ?? conv.updatedAt).getTime() + SLA_MINUTES[priority] * 60000;
+  const left = Math.ceil((due - now) / 60000);
+  const wait = left <= 1 ? "any moment now" : left >= 90 ? `about ${Math.round(left / 60)} h` : `about ${left} min`;
+  return (
+    <div className="rise-in flex items-center gap-3 rounded-[20px] border border-salmon-light bg-salmon-tint/60 px-4 py-3 text-sm" role="status">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white">
+        <LogoMark size={18} thinking />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">Connecting you to a human IT agent…</span>
+        <span className="block text-muted">
+          Estimated wait: {wait} · priority {priority}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ source panel */
+
+function SourcePanel({ source, onClose }: { source: Citation; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Source">
+      <button aria-label="Close source" className="absolute inset-0 bg-[#1f1f1f]/10" onClick={onClose} />
+      <aside className="slide-in-right relative flex h-full w-full max-w-[420px] flex-col border-l border-border bg-white shadow-lift">
+        <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
+            <Icon name="file" size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted">Retrieved from the IT knowledge base</p>
+            <p className="font-medium">{source.title}</p>
+            <p className="text-xs text-muted">
+              {source.section} · {source.file}
+            </p>
+          </div>
+          <IconButton icon="x" label="Close" onClick={onClose} />
+        </div>
+        <div className="scrollbar-thin flex-1 overflow-y-auto p-5">
+          <div className="whitespace-pre-wrap rounded-2xl border-l-4 border-salmon bg-panel p-4 text-[14px] leading-relaxed">{source.snippet}</div>
+          <p className="mt-3 text-xs text-muted">This is the exact passage the answer was grounded on.</p>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------- chat */
+
+export function Chat({
+  user,
+  compact = false,
+  conversationId = null,
+  onConversationChange,
+}: {
+  user: PublicUser;
+  compact?: boolean;
+  /** Conversation to show (from the URL). `null` = new chat. Ignored in compact mode. */
+  conversationId?: string | null;
+  onConversationChange?: (id: string | null) => void;
+}) {
   const [conv, setConv] = useState<ConvView | null>(null);
   const [actions, setActions] = useState<Record<string, ProposedAction>>({});
   const [input, setInput] = useState("");
@@ -178,15 +495,14 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
   const [source, setSource] = useState<Citation | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const convId = conv?.id ?? null;
+  const convIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    convIdRef.current = convId;
+  }, [convId]);
 
-  const loadList = useCallback(async () => {
-    try {
-      const r = await api<{ items: ConvListItem[] }>("/api/v1/conversations?pageSize=30");
-      setList(r.items);
-    } catch {
-      /* sidebar is best-effort */
-    }
-  }, []);
+  const notifyList = useCallback(() => {
+    if (!compact) window.dispatchEvent(new Event(CONVERSATIONS_CHANGED));
+  }, [compact]);
 
   const loadConv = useCallback(async (id: string) => {
     const r = await api<{ conversation: ConvView; actions: Record<string, ProposedAction> }>(`/api/v1/conversations/${id}`);
@@ -194,17 +510,33 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
     setActions(r.actions);
   }, []);
 
+  const reset = useCallback(() => {
+    setConv(null);
+    setActions({});
+    setSource(null);
+    setError("");
+  }, []);
+
+  // the URL is the source of truth for which conversation is open
   useEffect(() => {
     if (compact) return;
-    const t = setTimeout(loadList, 0);
+    const t = setTimeout(() => {
+      if (conversationId && conversationId !== convIdRef.current) {
+        setSource(null);
+        setError("");
+        loadConv(conversationId).catch((e) => setError((e as Error).message));
+      } else if (!conversationId && convIdRef.current) {
+        reset();
+      }
+    }, 0);
     return () => clearTimeout(t);
-  }, [compact, loadList]);
+  }, [compact, conversationId, loadConv, reset]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [conv?.messages.length, streaming, pendingUser]);
 
-  // live updates while a human is involved or an approval is pending (agents' messages, decisions)
+  // live updates while a human is involved or an approval is pending
   const needsPolling = conv && (conv.status === "waiting_agent" || conv.status === "agent" || Object.values(actions).some((a) => a.status === "pending_approval"));
   useEffect(() => {
     if (!needsPolling || !convId || busy) return;
@@ -229,7 +561,9 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
           const c = d.conversation as { id: string; status: Conversation["status"]; title: string };
           if (!currentId) {
             currentId = c.id;
+            convIdRef.current = c.id;
             setConv({ id: c.id, title: c.title, status: c.status, userId: user.id, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), messages: [] });
+            onConversationChange?.(c.id);
           }
         } else if (type === "user_message") {
           accepted = true;
@@ -255,7 +589,7 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
       setStreaming(null);
       setPendingUser(null);
       if (currentId) loadConv(currentId).catch(() => undefined);
-      if (!compact) loadList();
+      notifyList();
     }
   }
 
@@ -263,14 +597,14 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
     const r = await api<{ action: ProposedAction }>(`/api/v1/actions/${a.id}`, { method: "POST", json: { decision, edits } });
     setActions((prev) => ({ ...prev, [a.id]: r.action }));
     if (convId) await loadConv(convId);
-    if (!compact) loadList();
+    notifyList();
   }
 
   async function rate(m: Message, rating: "up" | "down", comment?: string) {
     if (!convId) return;
     await api(`/api/v1/feedback`, { method: "POST", json: { conversationId: convId, messageId: m.id, rating, comment } });
     await loadConv(convId);
-    if (!compact) loadList();
+    notifyList();
   }
 
   async function talkToHuman() {
@@ -279,7 +613,7 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
       if (!convId) return send("I'd like to talk to a human agent");
       await api(`/api/v1/conversations/${convId}/escalate`, { method: "POST" });
       await loadConv(convId);
-      if (!compact) loadList();
+      notifyList();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -289,146 +623,187 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
     if (!convId) return;
     await api(`/api/v1/conversations/${convId}/resolve`, { method: "POST" });
     await loadConv(convId);
-    if (!compact) loadList();
+    notifyList();
   }
 
   function newChat() {
-    setConv(null);
-    setActions({});
-    setSource(null);
-    setError("");
+    reset();
+    onConversationChange?.(null);
   }
 
-  const lastAssistantId = conv?.messages.filter((m) => m.role === "assistant").at(-1)?.id;
+  const messages = conv?.messages ?? [];
+  const lastAssistant = messages.filter((m) => m.role === "assistant").at(-1);
   const withHuman = conv?.status === "agent" || conv?.status === "waiting_agent";
+  const empty = !messages.length && !pendingUser && streaming === null;
+  const firstName = user.name.split(" ")[0];
+  const placeholder = conv?.status === "agent" ? "Message the IT agent…" : "Ask AI-HAS IT…";
 
-  return (
-    <div className={cx("mx-auto flex w-full flex-1 gap-4", compact ? "h-dvh p-2" : "max-w-7xl px-4 py-5")}>
-      {!compact && (
-        <aside className="hidden w-64 shrink-0 md:block">
-          <div className="shell-card sticky top-20 border border-border bg-surface p-3">
-            <Button variant="primary" className="mb-3 w-full" onClick={newChat}>
-              ＋ New chat
-            </Button>
-            <p className="section-label mb-2 px-1 text-[10px] font-bold text-faint">Conversation log</p>
-            <ul className="max-h-[65vh] space-y-1 overflow-y-auto">
-              {list.length === 0 && <li className="px-1 py-2 text-sm text-muted">No conversations yet.</li>}
-              {list.map((c) => (
-                <li key={c.id}>
-                  <button
-                    onClick={() => loadConv(c.id).catch((e) => setError(e.message))}
-                    className={cx("w-full rounded-2xl px-2.5 py-2 text-left text-sm transition hover:bg-surface-2", convId === c.id && "bg-butter text-user-ink")}
-                  >
-                    <span className="line-clamp-1 font-semibold">{c.title}</span>
-                    <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-muted">
-                      <StatusBadge map={CONV_STATUS} value={c.status} />
-                      {timeAgo(c.updatedAt)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
-      )}
+  const regenerate = () => {
+    if (!lastAssistant) return;
+    const idx = messages.findIndex((m) => m.id === lastAssistant.id);
+    const prevUser = messages.slice(0, idx).reverse().find((m) => m.role === "user");
+    if (prevUser) send(prevUser.content);
+  };
 
-      <section className={cx("flex min-w-0 flex-1 flex-col border border-border bg-surface shadow-[0_12px_40px_rgba(32,42,40,0.06)]", compact ? "h-full" : "min-h-[75vh] rounded-xl")}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
-          <div className="min-w-0">
-            <p className="section-label mb-1 text-[9px] text-faint">Live assistance / {conv?.id ?? "new request"}</p>
-            <h1 className="truncate text-lg font-black tracking-tight">{conv?.title ?? "IT Helpdesk"}</h1>
-            <p className="text-xs text-muted">Grounded answers · confirmed actions · human handoff</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {conv && <StatusBadge map={CONV_STATUS} value={conv.status} />}
-            {conv && conv.status === "ai" && conv.messages.length > 1 && (
-              <Button size="sm" variant="mint" onClick={markSolved}>
-                Mark solved
-              </Button>
-            )}
-            {!withHuman && (
-              <Button size="sm" onClick={talkToHuman} disabled={busy}>
-                🙋 Talk to a human
-              </Button>
-            )}
-            {compact && conv && (
-              <Button size="sm" variant="ghost" onClick={newChat}>
-                New
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {withHuman && (
-          <div className={cx("px-4 py-2 text-sm font-semibold", conv!.status === "agent" ? "bg-peach text-user-ink" : "bg-butter text-user-ink")}>
-            {conv!.status === "agent" ? `💬 You are now chatting with ${conv!.agentName ?? "an IT agent"}. The assistant is paused.` : "⏳ Waiting for an IT agent to join…"}
+  /* ------------------------------------------------ empty state (screen 1) */
+  if (empty && !conv) {
+    return (
+      <div className={cx("relative flex flex-1 flex-col", compact && "h-dvh")}>
+        <div aria-hidden className="ai-glow pointer-events-none absolute inset-0" />
+        {compact && (
+          <div className="relative flex items-center justify-between px-3 py-2">
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <LogoMark size={18} /> AI-HAS IT
+            </span>
           </div>
         )}
-
-        <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
-          {!conv?.messages.length && !pendingUser && (
-            <div className="mx-auto max-w-2xl py-10">
-              <p className="section-label text-[10px] text-accent-strong">Service request</p>
-              <p className="mt-2 max-w-lg text-2xl font-black tracking-tight">What can we get working for you, {user.name.split(" ")[0]}?</p>
-              <div className="mt-6 grid gap-2 sm:grid-cols-2">
-                {QUICK.map((q) => (
-                  <button
-                    key={q.label}
-                    onClick={() => send(q.text)}
-                    className="group flex items-center justify-between rounded-lg border border-border bg-surface px-4 py-3 text-left text-sm font-bold transition hover:border-foreground hover:shadow-[3px_3px_0_var(--border)]"
-                  >
-                    <span>{q.label}</span>
-                    <span className="text-faint transition group-hover:translate-x-1 group-hover:text-accent" aria-hidden>→</span>
-                  </button>
-                ))}
-              </div>
+        <div className="relative mx-auto flex w-full max-w-[800px] flex-1 flex-col justify-center px-4 pb-10 pt-6 sm:pb-16">
+          <div className="rise-in mb-8 sm:mb-10">
+            <LogoMark size={compact ? 28 : 40} />
+            <h1 className={cx("mt-4 font-normal leading-[1.15] tracking-tight text-foreground", compact ? "text-[28px]" : "text-[34px] sm:text-[44px] lg:text-[48px]")}>
+              Hi, {firstName}. How can <span className="gradient-text">IT help</span> you today?
+            </h1>
+          </div>
+          <Composer value={input} onChange={setInput} onSend={() => send(input)} busy={busy} placeholder="Ask AI-HAS IT…" large autoFocus={!compact} />
+          {error && (
+            <div className="mt-3">
+              <ErrorNote error={error} />
             </div>
           )}
+          <div className="mt-6 flex flex-wrap gap-2">
+            {SUGGESTIONS.map((s, i) => (
+              <button
+                key={s.label}
+                onClick={() => send(s.text)}
+                disabled={busy}
+                style={{ animationDelay: `${80 + i * 50}ms` }}
+                className="rise-in inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white/80 px-4 text-sm text-foreground shadow-soft transition-colors hover:border-salmon-light hover:bg-salmon-tint disabled:opacity-50"
+              >
+                <Icon name={s.icon} size={18} className="text-salmon-ink" />
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-8 text-sm text-muted">
+            Prefer a person?{" "}
+            <button onClick={talkToHuman} className="font-medium text-salmon-ink underline-offset-4 hover:underline">
+              Talk to a human agent
+            </button>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
-          {conv?.messages.map((m) => {
+  /* --------------------------------------------- conversation (screen 2) */
+  return (
+    <div className={cx("flex min-h-0 flex-1 flex-col", compact && "h-dvh")}>
+      <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2 sm:px-6">
+        {compact && <LogoMark size={18} />}
+        <h1 className="min-w-0 flex-1 truncate text-[15px] font-medium">{conv?.title ?? "New conversation"}</h1>
+        {conv && <StatusBadge map={CONV_STATUS} value={conv.status} />}
+        {conv && conv.status === "ai" && conv.messages.length > 1 && (
+          <Button size="sm" variant="ghost" onClick={markSolved}>
+            <Icon name="check" size={16} />
+            <span className="hidden sm:inline">Mark solved</span>
+          </Button>
+        )}
+        {!withHuman && conv?.status !== "resolved" && (
+          <Button size="sm" variant="tonal" onClick={talkToHuman} disabled={busy}>
+            <Icon name="headset" size={16} />
+            <span className="hidden sm:inline">Talk to a human</span>
+          </Button>
+        )}
+        {compact && <IconButton icon="plus" label="New chat" size={34} iconSize={18} onClick={newChat} />}
+      </div>
+
+      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+        <div className="mx-auto w-full max-w-[800px] space-y-7 px-4 py-6 sm:px-6">
+          {withHuman && conv && <EscalationBanner conv={conv} />}
+
+          {messages.map((m) => {
             if (m.role === "system") {
               return (
-                <p key={m.id} className="mx-auto max-w-[90%] rounded-full bg-surface-2 px-3 py-1 text-center text-xs text-muted">
+                <p key={m.id} className="mx-auto w-fit max-w-[90%] rounded-full bg-panel px-4 py-1.5 text-center text-xs text-muted">
                   {m.content}
                 </p>
               );
             }
             if (m.role === "user") {
               return (
-                <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[80%] whitespace-pre-wrap rounded-lg rounded-br-sm bg-user-bubble px-4 py-2.5 text-sm text-user-ink shadow-[3px_3px_0_var(--border)]">{m.content}</div>
+                <div key={m.id} className="rise-in flex justify-end">
+                  <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] rounded-tr-md bg-user-bubble px-4 py-2.5 text-[15px] leading-relaxed text-user-ink">{m.content}</div>
                 </div>
               );
             }
             const isAgent = m.role === "agent";
+            const isLast = m.id === lastAssistant?.id;
             return (
-              <div key={m.id} className="flex justify-start">
-                <div className={cx("max-w-[88%] rounded-lg rounded-bl-sm border px-4 py-3", isAgent ? "border-mint bg-surface" : "border-border bg-surface")}>
-                  {isAgent && <p className="mb-1 text-xs font-bold text-good">🧑‍💻 {m.authorName} · IT Service Desk</p>}
+              <div key={m.id} className="rise-in flex gap-3 sm:gap-4">
+                <div className="pt-0.5">
+                  {isAgent ? (
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-salmon-light text-salmon-ink" aria-hidden>
+                      <Icon name="headset" size={16} />
+                    </span>
+                  ) : (
+                    <span className="grid h-8 w-8 place-items-center" aria-hidden>
+                      <LogoMark size={24} />
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1 text-[15px] leading-7">
+                  {isAgent && <p className="mb-1 text-xs font-medium text-salmon-ink">{m.authorName} · IT Service Desk</p>}
                   <RichText text={m.content} onCite={(n) => setSource(m.citations?.find((c) => c.n === n) ?? null)} />
                   {m.actionIds?.map((id) => (actions[id] ? <ActionCard key={id} action={actions[id]} user={user} onDecide={decide} /> : null))}
+
                   {m.citations && m.citations.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5 border-t-2 border-border pt-2">
-                      {m.citations.map((c) => (
-                        <button key={c.n} onClick={() => setSource(c)} className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-strong hover:underline">
-                          [{c.n}] {c.title.replace(/ SOP$/, "")} › {c.section}
-                        </button>
-                      ))}
+                    <div className="mt-4">
+                      <p className="mb-2 text-xs font-medium text-muted">Sources</p>
+                      <div className="flex flex-wrap gap-2">
+                        {m.citations.map((c) => (
+                          <button
+                            key={c.n}
+                            onClick={() => setSource(c)}
+                            className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-border bg-panel px-3 text-xs text-foreground transition-colors hover:border-salmon-light hover:bg-salmon-tint"
+                          >
+                            <span className="grid h-4 w-4 place-items-center rounded-full bg-salmon-light text-[10px] font-medium text-salmon-ink">{c.n}</span>
+                            <span className="truncate">
+                              {c.title} · {c.section}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
+                  )}
+
+                  {m.meta && (m.meta.guardrails.piiRedacted.length > 0 || m.meta.guardrails.injectionBlocked) && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {m.meta.guardrails.piiRedacted.length > 0 && (
+                        <Badge tone="warn">
+                          <Icon name="shield" size={13} /> Redacted: {m.meta.guardrails.piiRedacted.join(", ")}
+                        </Badge>
+                      )}
+                      {m.meta.guardrails.injectionBlocked && (
+                        <Badge tone="bad">
+                          <Icon name="shield" size={13} /> Prompt injection blocked
+                        </Badge>
+                      )}
+                    </div>
+                  )}
+
+                  {m.role === "assistant" && (
+                    <MessageActions
+                      msg={m}
+                      canRate={isLast && Boolean(m.meta) && m.meta?.outcome !== "blocked" && !withHuman}
+                      canRegenerate={isLast && !busy && conv?.status === "ai"}
+                      onRate={rate}
+                      onRegenerate={regenerate}
+                    />
                   )}
                   {m.meta && (
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-faint">
-                      <span>{m.meta.intent.intent.replace(/_/g, " ")}</span>
-                      <span>{m.meta.intent.priority}</span>
-                      <span className="tabular">confidence {Math.round(m.meta.confidence * 100)}%</span>
-                      <span className="tabular">{m.meta.latencyMs} ms</span>
-                      <span>{m.meta.mode === "llm" ? (m.meta.model ?? "LLM") : "local mode"}</span>
-                      {m.meta.guardrails.piiRedacted.length > 0 && <span className="font-semibold text-warn">🛡 PII redacted ({m.meta.guardrails.piiRedacted.join(", ")})</span>}
-                      {m.meta.guardrails.injectionBlocked && <span className="font-semibold text-bad">🛡 Prompt injection blocked</span>}
-                    </div>
-                  )}
-                  {m.role === "assistant" && m.id === lastAssistantId && m.meta && m.meta.outcome !== "blocked" && conv?.status !== "waiting_agent" && conv?.status !== "agent" && (
-                    <Feedback msg={m} onRate={rate} />
+                    <p className="tabular mt-1 text-[11px] text-faint">
+                      {m.meta.intent.intent.replace(/_/g, " ")} · {m.meta.intent.priority} · {Math.round(m.meta.confidence * 100)}% confidence · {m.meta.latencyMs} ms · {m.meta.mode === "llm" ? (m.meta.model ?? "LLM") : "local mode"}
+                    </p>
                   )}
                 </div>
               </div>
@@ -437,86 +812,41 @@ export function Chat({ user, compact = false }: { user: PublicUser; compact?: bo
 
           {pendingUser && (
             <div className="flex justify-end">
-              <div className="max-w-[80%] whitespace-pre-wrap rounded-lg rounded-br-sm bg-user-bubble px-4 py-2.5 text-sm text-user-ink opacity-70">{pendingUser}</div>
+              <div className="max-w-[85%] whitespace-pre-wrap rounded-[20px] rounded-tr-md bg-user-bubble px-4 py-2.5 text-[15px] text-user-ink opacity-70">{pendingUser}</div>
             </div>
           )}
           {streaming !== null && (
-            <div className="flex justify-start">
-              <div className="max-w-[88%] rounded-3xl rounded-bl-md border-2 border-border bg-surface px-4 py-3">
-                {streaming ? (
-                  <RichText text={streaming} />
-                ) : (
-                  <span className="flex gap-1" aria-label="Assistant is typing">
-                    {[0, 1, 2].map((i) => (
-                      <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-coral" style={{ animationDelay: `${i * 0.15}s` }} />
-                    ))}
-                  </span>
-                )}
-              </div>
+            <div className="flex gap-3 sm:gap-4">
+              <span className="grid h-8 w-8 place-items-center pt-0.5" aria-hidden>
+                <LogoMark size={24} thinking />
+              </span>
+              <div className="min-w-0 flex-1 pt-0.5 text-[15px]">{streaming ? <StreamText text={streaming} /> : <span className="shimmer-text leading-7">Thinking…</span>}</div>
             </div>
           )}
           <div ref={endRef} />
         </div>
+      </div>
 
-        {error && (
-          <div className="px-4 pb-2">
-            <ErrorNote error={error} />
-          </div>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(input);
-          }}
-          className="flex gap-2 border-t-2 border-border p-3"
-        >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            maxLength={2000}
-            aria-label="Message"
-            placeholder={conv?.status === "agent" ? "Message the agent…" : "Describe your IT issue… (never type your password)"}
-            className="min-w-0 flex-1 rounded-md border border-border bg-surface px-4 py-2.5 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
-          />
-          <Button variant="primary" disabled={busy || !input.trim()} type="submit">
-            Send
-          </Button>
-        </form>
-      </section>
-
-      {!compact && (
-        <aside className="hidden w-80 shrink-0 xl:block">
-          <div className="shell-card sticky top-20 border border-border bg-surface p-4 text-sm">
-            <h2 className="section-label mb-3 text-[10px] font-bold text-faint">Source record</h2>
-            {source ? (
-              <>
-                <p className="font-semibold">{source.title}</p>
-                <p className="mb-2 text-xs text-muted">
-                  {source.section} · {source.file}
-                </p>
-                <div className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap rounded-2xl bg-surface-2 p-3 text-[13px] leading-relaxed">{source.snippet}</div>
-              </>
-            ) : (
-              <p className="text-muted">Click a citation to see the exact guide section an answer came from.</p>
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* mobile / compact source sheet */}
-      {source && (
-        <div className={cx("fixed inset-x-3 bottom-3 z-30 rounded-3xl border-2 border-border bg-surface p-4 shadow-lg", !compact && "xl:hidden")}>
-          <div className="mb-1 flex items-start justify-between gap-2">
-            <p className="font-semibold">
-              {source.title} › {source.section}
+      <div className="shrink-0 bg-gradient-to-t from-white via-white to-white/0 px-3 pb-3 pt-2 sm:px-6">
+        <div className="mx-auto w-full max-w-[800px]">
+          {error && (
+            <div className="mb-2">
+              <ErrorNote error={error} />
+            </div>
+          )}
+          {conv?.status === "resolved" && (
+            <p className="mb-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
+              <Icon name="check" size={16} className="text-success" /> Resolved. Reply to reopen, or
+              <button onClick={newChat} className="font-medium text-salmon-ink underline-offset-4 hover:underline">
+                start a new chat
+              </button>
             </p>
-            <button onClick={() => setSource(null)} className="rounded-full px-2 text-muted hover:bg-surface-2" aria-label="Close source">
-              ✕
-            </button>
-          </div>
-          <div className="max-h-[40vh] overflow-y-auto whitespace-pre-wrap text-[13px]">{source.snippet}</div>
+          )}
+          <Composer value={input} onChange={setInput} onSend={() => send(input)} busy={busy} placeholder={placeholder} />
         </div>
-      )}
+      </div>
+
+      {source && <SourcePanel source={source} onClose={() => setSource(null)} />}
     </div>
   );
 }

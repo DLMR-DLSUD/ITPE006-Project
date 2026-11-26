@@ -41,7 +41,7 @@ export function UsersTab({ me }: { me: PublicUser }) {
           <div className="overflow-x-auto p-2">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
-                <tr className="border-b-2 border-border">
+                <tr className="border-b border-border">
                   <th className="px-2 py-2 font-semibold">User</th>
                   <th className="py-2 pr-2 font-semibold">Department</th>
                   <th className="py-2 pr-2 font-semibold">Role</th>
@@ -95,7 +95,7 @@ export function UsersTab({ me }: { me: PublicUser }) {
         )}
       </Card>
       <Card>
-        <h3 className="mb-3 font-bold">➕ Add user</h3>
+        <h3 className="mb-3 font-medium">➕ Add user</h3>
         <form
           className="grid gap-3 sm:grid-cols-3"
           onSubmit={async (e) => {

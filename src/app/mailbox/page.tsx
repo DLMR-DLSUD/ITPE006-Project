@@ -34,11 +34,10 @@ function Mailbox({ user }: { user: PublicUser }) {
   }, [load]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-6">
+    <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 pb-10 pt-2 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="section-label mb-1 text-[10px] text-faint">Notifications / outbound mail</p>
-          <h1 className="text-2xl font-black tracking-tight">Mailbox</h1>
+          <h1 className="text-[28px] font-normal leading-tight tracking-tight sm:text-[32px]">Mailbox</h1>
           <p className="text-sm text-muted">Demo inbox for {scope === "all" ? "all users" : user.email}. Emails sent by AI-HAS (reset links, approvals) arrive here.</p>
         </div>
         <div className="flex gap-2">
@@ -90,7 +89,7 @@ function Mailbox({ user }: { user: PublicUser }) {
         <Card>
           {selected ? (
             <article>
-              <h2 className="text-lg font-extrabold">{selected.subject}</h2>
+              <h2 className="text-lg font-medium">{selected.subject}</h2>
               <p className="mb-3 text-xs text-muted">
                 From: it-servicedesk@demo.com · To: {selected.to} · {new Date(selected.ts).toLocaleString()}
               </p>

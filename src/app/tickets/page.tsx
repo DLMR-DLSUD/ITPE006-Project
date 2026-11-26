@@ -94,7 +94,7 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
         ) : (
           <div className="space-y-4">
             <Card>
-              <h2 className="text-lg font-extrabold">{d.ticket.title}</h2>
+              <h2 className="text-lg font-medium">{d.ticket.title}</h2>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <StatusBadge map={TICKET_STATUS} value={d.ticket.status} />
                 <Badge tone={PRIORITY_TONE[d.ticket.priority]}>{d.ticket.priority}</Badge>
@@ -125,7 +125,7 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
 
             {staff && d.ticket.status !== "pending_approval" && (
               <Card>
-                <h3 className="mb-2 font-bold">Update</h3>
+                <h3 className="mb-2 font-medium">Update</h3>
                 <div className="flex flex-wrap gap-2">
                   {NEXT[d.ticket.status].map((s) => (
                     <Button key={s} size="sm" variant={s === "resolved" ? "mint" : "secondary"} disabled={busy} onClick={() => patch({ status: s })}>
@@ -166,7 +166,7 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
             )}
 
             <Card>
-              <h3 className="mb-2 font-bold">Timeline</h3>
+              <h3 className="mb-2 font-medium">Timeline</h3>
               <ul className="space-y-3">
                 {d.ticket.events.map((e) => (
                   <EventLine key={e.id} e={e} />
@@ -176,7 +176,7 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
 
             {d.actions.length > 0 && (
               <Card>
-                <h3 className="mb-2 font-bold">Actions taken</h3>
+                <h3 className="mb-2 font-medium">Actions taken</h3>
                 <ul className="space-y-1 text-sm">
                   {d.actions.map((a, i) => (
                     <li key={i}>
@@ -189,7 +189,7 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
 
             {d.transcript.length > 0 && (
               <Card>
-                <h3 className="mb-2 font-bold">Conversation transcript</h3>
+                <h3 className="mb-2 font-medium">Conversation transcript</h3>
                 <div className="max-h-96 space-y-2 overflow-y-auto text-sm">
                   {d.transcript.map((m, i) => (
                     <p key={i} className="whitespace-pre-wrap">
@@ -309,11 +309,10 @@ function Tickets({ user }: { user: PublicUser }) {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 space-y-4 px-4 py-6">
+    <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 pb-10 pt-2 sm:px-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="section-label mb-1 text-[10px] text-faint">Service operations / records</p>
-          <h1 className="text-2xl font-black tracking-tight">{staff ? "Ticket queue" : "My tickets"}</h1>
+          <h1 className="text-[28px] font-normal leading-tight tracking-tight sm:text-[32px]">{staff ? "Ticket queue" : "My tickets"}</h1>
           <p className="text-sm text-muted">{staff ? "All helpdesk tickets. Click one to update it." : "Everything you've asked IT for, with live status."}</p>
         </div>
         <NewTicket onCreated={load} />
@@ -375,7 +374,7 @@ function Tickets({ user }: { user: PublicUser }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
-                <tr className="border-b-2 border-border">
+                <tr className="border-b border-border">
                   <th className="px-4 py-2 font-semibold">ID</th>
                   <th className="py-2 pr-3 font-semibold">Title</th>
                   {staff && <th className="py-2 pr-3 font-semibold">Requester</th>}
