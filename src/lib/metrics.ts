@@ -44,6 +44,8 @@ export function getAnalytics(fromIso: string, toIso: string) {
       return {
         day: d,
         conversations: convs.filter((c) => day(c.createdAt) === d).length,
+        aiResolved: aiResolved.filter((c) => day(c.createdAt) === d).length,
+        humanResolved: humanResolved.filter((c) => day(c.createdAt) === d).length,
         tickets: tickets.filter((t) => day(t.createdAt) === d).length,
         tokens: tr.reduce((s, t) => s + t.promptTokens + t.completionTokens, 0),
         costUsd: Math.round(tr.reduce((s, t) => s + t.costUsd, 0) * 10000) / 10000,
@@ -78,6 +80,14 @@ export function getAnalytics(fromIso: string, toIso: string) {
       return { tool: x.label, calls: x.value, successRate: pct(ls.filter((l) => l.success).length, ls.length), avgMs: Math.round(avg(ls.map((l) => l.latencyMs))) };
     });
 
+    // RAG quality proxies: share of answers grounded in cited KB chunks, and mean retrieval confidence of those answers
+    const answers = traces.filter((t) => t.outcome === "answered");
+    const ragQuality = {
+      answers: answers.length,
+      groundedRate: pct(answers.filter((t) => t.cited.length > 0).length, answers.length),
+      relevance: Math.round(avg(answers.map((t) => t.confidence)) * 1000) / 10,
+    };
+
     const resolvedTickets = tickets.filter((t) => t.resolvedAt && (t.status === "resolved" || t.status === "closed"));
 
     return {
@@ -110,6 +120,7 @@ export function getAnalytics(fromIso: string, toIso: string) {
         turns: traces.length,
       },
       byDay,
+      ragQuality,
       ticketsByCategory: count(tickets, (t) => t.category),
       ticketsByPriority: ["P1", "P2", "P3", "P4"].map((p) => ({ label: p, value: tickets.filter((t) => t.priority === p).length })),
       outcomes: count(traces, (t) => t.outcome),

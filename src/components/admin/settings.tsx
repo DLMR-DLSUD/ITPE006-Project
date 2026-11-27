@@ -81,7 +81,7 @@ export function SettingsTab() {
       {saved && <p className="text-sm font-semibold text-good">{saved}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="space-y-3">
-          <h3 className="font-bold">🎯 Retrieval &amp; grounding</h3>
+          <h3 className="font-medium">Retrieval &amp; grounding</h3>
           <div className="text-sm">
             AI provider:{" "}
             <Badge tone={llm.enabled ? "mint" : "peach"}>{llm.enabled ? `${llm.provider} · ${llm.model}` : "local mode (no API key)"}</Badge>
@@ -111,7 +111,7 @@ export function SettingsTab() {
           {toggle({ k: "llmRerank", label: "LLM re-ranking", hint: "Re-rank the fused BM25 + vector results with the LLM.", needsKey: true })}
         </Card>
         <Card className="space-y-3">
-          <h3 className="font-bold">🛡 Guardrails &amp; resilience</h3>
+          <h3 className="font-medium">Guardrails &amp; resilience</h3>
           {toggle({ k: "llmInjectionCheck", label: "LLM injection classifier", hint: "Second layer after heuristics; catches paraphrased jailbreaks.", needsKey: true })}
           <Field label="Rate limit (messages / user / minute)">
             <input
@@ -128,7 +128,7 @@ export function SettingsTab() {
         </Card>
       </div>
       <Card>
-        <h3 className="mb-1 font-bold">🧪 Demo data</h3>
+        <h3 className="mb-1 font-medium">Demo data</h3>
         <p className="mb-3 text-sm text-muted">Fill the dashboard with realistic synthetic conversations, or wipe everything back to the seeded demo users.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="mint" disabled={busy} onClick={() => demo("synthetic")}>

@@ -47,7 +47,7 @@ export function WebhooksTab() {
     <div className="space-y-4">
       {error && <ErrorNote error={error} />}
       <Card>
-        <h3 className="mb-1 font-bold">🔗 Outgoing webhooks</h3>
+        <h3 className="mb-1 font-medium">Outgoing webhooks</h3>
         <p className="mb-3 text-sm text-muted">
           Signed with HMAC-SHA256 in <code className="font-mono">X-AIHAS-Signature: sha256=…</code>, retried 3× with backoff. Import <code className="font-mono">automation/n8n/escalation_workflow.json</code>{" "}
           into n8n and paste its webhook URL here.
@@ -95,7 +95,7 @@ export function WebhooksTab() {
             {data.envEndpoint ? "AUTOMATION_WEBHOOK_URL from .env is also active." : "Add one above."}
           </Empty>
         ) : (
-          <ul className="divide-y-2 divide-border p-2">
+          <ul className="divide-y divide-border p-2">
             {data.endpoints.map((w) => (
               <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 p-2">
                 <div className="min-w-0">
@@ -132,14 +132,14 @@ export function WebhooksTab() {
       </Card>
 
       <Card>
-        <h3 className="mb-2 font-bold">📨 Delivery log</h3>
+        <h3 className="mb-2 font-medium">Delivery log</h3>
         {!data?.deliveries.length ? (
           <p className="text-sm text-muted">No deliveries yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
-                <tr className="border-b-2 border-border">
+                <tr className="border-b border-border">
                   <th className="py-1.5 pr-2 font-semibold">Event</th>
                   <th className="py-1.5 pr-2 font-semibold">Endpoint</th>
                   <th className="py-1.5 pr-2 font-semibold">Result</th>

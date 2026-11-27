@@ -6,7 +6,9 @@ import { emit } from "./integrations";
 import { HttpError, isStaff } from "./auth";
 import { redactPII } from "./guardrails";
 
-export const SLA_MINUTES: Record<Priority, number> = { P1: 15, P2: 60, P3: 240, P4: 480 };
+import { SLA_MINUTES } from "./sla";
+
+export { SLA_MINUTES };
 
 export function getConversationFor(db: DB, user: User, id: string): Conversation {
   const c = db.conversations[id];

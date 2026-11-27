@@ -57,7 +57,7 @@ export function LogsTab() {
             {tab === "audit" ? (
               <table className="w-full text-left text-sm">
                 <thead className="text-xs text-muted">
-                  <tr className="border-b-2 border-border">
+                  <tr className="border-b border-border">
                     <th className="px-2 py-1.5 font-semibold">When</th>
                     <th className="py-1.5 pr-2 font-semibold">Actor</th>
                     <th className="py-1.5 pr-2 font-semibold">Action</th>
@@ -84,7 +84,7 @@ export function LogsTab() {
             ) : (
               <table className="w-full text-left text-sm">
                 <thead className="text-xs text-muted">
-                  <tr className="border-b-2 border-border">
+                  <tr className="border-b border-border">
                     <th className="px-2 py-1.5 font-semibold">When</th>
                     <th className="py-1.5 pr-2 font-semibold">Tool</th>
                     <th className="py-1.5 pr-2 font-semibold">User</th>
