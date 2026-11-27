@@ -5,7 +5,7 @@ import { SessionProvider } from "@/components/session";
 import { AppNav } from "@/components/app-nav";
 
 const nunito = Nunito({
-  variable: "--font-nunito",
+  variable: "--font-nunito", 
   subsets: ["latin"],
 });
 
