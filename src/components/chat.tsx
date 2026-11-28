@@ -61,12 +61,14 @@ const ACTION_STATUS: Record<ProposedAction["status"], [string, "accent" | "muted
 type StepState = "done" | "active" | "todo" | "error" | "stopped";
 
 function stepsFor(status: ProposedAction["status"]): { label: string; state: StepState }[] {
-  const L = ["Verifying", status === "pending_approval" ? "Awaiting approval" : "Executing", "Done"];
+  const middle: Partial<Record<ProposedAction["status"], string>> = { pending_approval: "Awaiting approval", approved: "Approved", rejected: "Rejected" };
+  const L = ["Verifying", middle[status] ?? "Executing", "Done"];
   const s: Record<ProposedAction["status"], StepState[]> = {
     proposed: ["active", "todo", "todo"],
     executing: ["done", "active", "todo"],
     pending_approval: ["done", "active", "todo"],
-    approved: ["done", "done", "active"],
+    // approval is the last step for access requests: the ticket is resolved and the license assigned
+    approved: ["done", "done", "done"],
     completed: ["done", "done", "done"],
     failed: ["done", "error", "todo"],
     cancelled: ["stopped", "todo", "todo"],
