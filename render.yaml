@@ -1,0 +1,38 @@
+# Render Blueprint: one Node web service running the whole Next.js app (UI + API).
+# Render dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: itpe006-project
+    runtime: node
+    region: singapore
+    # free: data in data/ resets on every deploy/restart and the service sleeps after ~15 min idle.
+    # To keep data: change to "starter" and uncomment the disk below.
+    plan: free
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    # disk:
+    #   name: aihas-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash
+      - key: GEMINI_API_KEY
+        sync: false # entered in the dashboard when the Blueprint is created
+      - key: JWT_SECRET
+        generateValue: true # Render creates a random secret once and keeps it
+      - key: APP_URL
+        sync: false # e.g. https://itpe006-project.onrender.com
+      # with the disk enabled, also set:
+      # - key: AIHAS_DATA_DIR
+      #   value: /var/data
