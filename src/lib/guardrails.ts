@@ -128,10 +128,22 @@ export function scanDocumentForInjection(text: string): string | null {
 }
 
 // ---------- 3. Output checks ----------
-/** Keep only [n] markers that refer to sources we actually supplied. */
+/**
+ * Keep only [n] markers that refer to sources we actually supplied.
+ * Grouped markers some models write ("[1, 2]", "[1-3]") are split into "[1][2]" first.
+ */
 export function validateCitations(answer: string, sourceCount: number): { text: string; used: number[] } {
   const used = new Set<number>();
-  const text = answer.replace(/\[(\d+)\]/g, (m, d) => {
+  const expanded = answer.replace(/\[\s*\d+\s*(?:(?:,|-|–)\s*\d+\s*)+\]/g, (group) => {
+    const nums: number[] = [];
+    for (const part of group.slice(1, -1).split(",")) {
+      const [a, b] = part.split(/[-–]/).map((s) => Number(s.trim()));
+      if (b !== undefined && b >= a && b - a < 20) for (let n = a; n <= b; n++) nums.push(n);
+      else nums.push(a);
+    }
+    return nums.map((n) => `[${n}]`).join("");
+  });
+  const text = expanded.replace(/\[(\d+)\]/g, (m, d) => {
     const n = Number(d);
     if (n >= 1 && n <= sourceCount) {
       used.add(n);
@@ -140,6 +152,31 @@ export function validateCitations(answer: string, sourceCount: number): { text: 
     return "";
   });
   return { text, used: [...used].sort((a, b) => a - b) };
+}
+
+// common words in helpdesk replies that say nothing about where the facts came from
+const FILLER = new Set(
+  "the and for you your with that this from have will can are not please ensure make sure check following steps step help also into then them they there these those what when which while would could should about after before other than just only more most some such like any each been being does done here need needs issue issues problem problems still able sure let know want using use used try trying again sorry thanks support ticket create open".split(" "),
+);
+const contentWords = (s: string) =>
+  (s.toLowerCase().match(/[a-z0-9][a-z0-9._-]*[a-z0-9]/g) ?? []).filter((w) => w.length > 3 && !FILLER.has(w));
+
+/**
+ * Fallback grounding check for answers written without [n] markers.
+ * Returns the source numbers (1-based) the answer draws on, or [] when too little of the
+ * answer's content appears in the sources (i.e. it may be outside knowledge).
+ */
+export function inferCitations(answer: string, sources: string[], minSupport = 0.6): number[] {
+  const words = contentWords(answer);
+  if (words.length < 5) return [];
+  const sourceSets = sources.map((s) => new Set(contentWords(s)));
+  const supported = words.filter((w) => sourceSets.some((set) => set.has(w)));
+  if (supported.length / words.length < minSupport) return [];
+  // cite each source that contributes a meaningful share of the supported words
+  return sourceSets
+    .map((set, i) => ({ n: i + 1, hits: new Set(supported.filter((w) => set.has(w))).size }))
+    .filter((x) => x.hits >= 3 && x.hits >= 0.2 * new Set(supported).size)
+    .map((x) => x.n);
 }
 
 const OFF_SCOPE = /\b(recipe|horoscope|lottery|stock tips?|dating|medical advice|legal advice|politic|election|religion)\b/i;

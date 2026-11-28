@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkOutput, detectInjection, redactPII, scanDocumentForInjection, validateCitations } from "@/lib/guardrails";
+import { checkOutput, detectInjection, inferCitations, redactPII, scanDocumentForInjection, validateCitations } from "@/lib/guardrails";
 import redteam from "../evaluation/redteam.json";
 
 describe("PII redaction", () => {
@@ -56,6 +56,26 @@ describe("output checks", () => {
     const r = validateCitations("Restart [1]. Flush DNS [2]. Magic [7].", 2);
     expect(r.text).toBe("Restart [1]. Flush DNS [2]. Magic .");
     expect(r.used).toEqual([1, 2]);
+  });
+
+  it("splits grouped citation markers like [1, 2] and [3-4]", () => {
+    const r = validateCitations("A [1, 2]. B [3-4]. C [2,9].", 4);
+    expect(r.text).toBe("A [1][2]. B [3][4]. C [2].");
+    expect(r.used).toEqual([1, 2, 3, 4]);
+  });
+
+  it("infers citations for an uncited answer only when its content comes from the sources", () => {
+    const sources = [
+      "Cannot connect to the VPN\nConfirm you have internet by opening a public website. Restart the GlobalConnect client from the tray icon. Check the gateway is vpn.example.internal and approve the MFA push within 60 seconds.",
+      "VPN error codes\nError 412 means the client is outdated: install the latest version from the Company Portal. Error 809 means a firewall blocks the connection: try a mobile hotspot.",
+    ];
+    const grounded =
+      "Restart the GlobalConnect client from the tray icon, confirm the gateway is vpn.example.internal and approve the MFA push within 60 seconds. Error 412 means your client is outdated, so install the latest version from the Company Portal.";
+    const madeUp =
+      "Uninstall Cisco AnyConnect, run ipconfig /flushdns and netsh winsock reset, disable IPv6 on the adapter and change DNS servers to 8.8.8.8.";
+    expect(inferCitations(grounded, sources)).toEqual([1, 2]);
+    expect(inferCitations(madeUp, sources)).toEqual([]);
+    expect(inferCitations("I don't have verified information on that.", sources)).toEqual([]);
   });
 
   it("blocks secret leakage and flags PII in output", () => {
