@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { useSession } from "./session";
-import { cx, Icon, IconButton, LogoMark, Wordmark, type IconName } from "./ui";
+import { cx, Icon, IconButton, LogoMark, useConfirm, Wordmark, type IconName } from "./ui";
 import type { Conversation, PublicUser, UserRole } from "@/lib/types";
 
 /** Window event the chat screen fires so the rail's history refreshes. */
@@ -117,13 +117,24 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
   };
 
   const [historyError, setHistoryError] = useState("");
+  const [confirmDialog, ask] = useConfirm();
   const afterDelete = (removedActive: boolean) => {
     load();
     window.dispatchEvent(new Event(CONVERSATIONS_CHANGED));
     if (removedActive) router.replace("/");
   };
   async function deleteChat(c: ConvListItem) {
-    if (!confirm(`Delete "${c.title}" from your history?`)) return;
+    const ok = await ask({
+      title: "Delete this chat?",
+      message: (
+        <>
+          <span className="font-medium text-foreground">“{c.title}”</span> will be removed from your history. IT keeps a copy for your tickets.
+        </>
+      ),
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setHistoryError("");
     try {
       await api(`/api/v1/conversations/${c.id}`, { method: "DELETE" });
@@ -133,7 +144,13 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
     }
   }
   async function clearHistory() {
-    if (!confirm("Delete all your chats from your history? Chats that are with an IT agent are kept.")) return;
+    const ok = await ask({
+      title: "Clear your chat history?",
+      message: "All your chats will be removed from your history. Chats that are currently with an IT agent are kept.",
+      confirmLabel: "Clear all",
+      danger: true,
+    });
+    if (!ok) return;
     setHistoryError("");
     try {
       const r = await api<{ deleted: number; skipped: number }>("/api/v1/conversations", { method: "DELETE" });
@@ -325,6 +342,7 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
           </div>
         )}
       </div>
+      {confirmDialog}
     </nav>
   );
 }

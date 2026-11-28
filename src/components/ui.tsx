@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -162,6 +162,94 @@ export function IconButton({ icon, label, active, size = 40, iconSize = 20, clas
     >
       <Icon name={icon} size={iconSize} />
     </button>
+  );
+}
+
+/* --------------------------------------------------------- confirm modal */
+
+export interface ConfirmOptions {
+  title: string;
+  message?: ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Destructive action: confirm button uses the danger style. */
+  danger?: boolean;
+}
+
+/**
+ * In-app replacement for window.confirm(). Usage:
+ *   const [confirmDialog, ask] = useConfirm();
+ *   if (!(await ask({ title: "Delete chat?", danger: true }))) return;
+ *   ...render {confirmDialog} somewhere in the component.
+ */
+export function useConfirm(): [ReactNode, (o: ConfirmOptions) => Promise<boolean>] {
+  const [opts, setOpts] = useState<ConfirmOptions | null>(null);
+  const resolver = useRef<((ok: boolean) => void) | null>(null);
+  const ask = useCallback(
+    (o: ConfirmOptions) =>
+      new Promise<boolean>((resolve) => {
+        resolver.current?.(false); // a newer question cancels an unanswered one
+        resolver.current = resolve;
+        setOpts(o);
+      }),
+    [],
+  );
+  const close = useCallback((ok: boolean) => {
+    resolver.current?.(ok);
+    resolver.current = null;
+    setOpts(null);
+  }, []);
+  return [opts ? <ConfirmDialog key={opts.title} {...opts} onClose={close} /> : null, ask];
+}
+
+function ConfirmDialog({ title, message, confirmLabel = "Confirm", cancelLabel = "Cancel", danger, onClose }: ConfirmOptions & { onClose: (ok: boolean) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descId = useId();
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal(); // native modal: traps focus, Esc closes, page behind is inert
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={message ? descId : undefined}
+      onCancel={(e) => {
+        e.preventDefault(); // Esc
+        onClose(false);
+      }}
+      onClick={(e) => e.target === ref.current && onClose(false)} // click on the backdrop
+      className="rise-in m-auto w-[calc(100%-32px)] max-w-[400px] rounded-[24px] border border-border bg-white p-0 text-foreground shadow-lift backdrop:bg-foreground/25 backdrop:backdrop-blur-[2px]"
+    >
+      <div className="p-6">
+        <div className="flex items-start gap-3">
+          {danger && (
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-bad-soft text-bad">
+              <Icon name="trash" size={20} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-lg font-medium leading-snug">
+              {title}
+            </h2>
+            {message && (
+              <div id={descId} className="mt-1.5 text-sm leading-relaxed text-muted">
+                {message}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button autoFocus onClick={() => onClose(false)}>
+            {cancelLabel}
+          </Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={() => onClose(true)}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </dialog>
   );
 }
 
