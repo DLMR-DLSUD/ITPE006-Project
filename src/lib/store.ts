@@ -93,7 +93,8 @@ function empty(): DB {
 function seedUsers(db: DB) {
   for (const u of DEMO_USERS) {
     if (Object.values(db.users).some((x) => x.email === u.email)) continue;
-    const id = newId();
+    // fixed id, so a session stays valid on any server instance (serverless hosts seed each instance separately)
+    const id = `demo-${u.email.split("@")[0]}`;
     db.users[id] = { id, ...u, passwordHash: hashPassword(DEMO_PASSWORD), createdAt: now(), updatedAt: now() };
     db.directory[u.email] = {
       email: u.email,
