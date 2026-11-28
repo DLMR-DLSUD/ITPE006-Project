@@ -636,6 +636,8 @@ export function Chat({
   const withHuman = conv?.status === "agent" || conv?.status === "waiting_agent";
   const empty = !messages.length && !pendingUser && streaming === null;
   const firstName = user.name.split(" ")[0];
+  // agents are the humans in the queue: escalating would put them in their own queue
+  const canTalkToHuman = user.role !== "agent";
   const placeholder = conv?.status === "agent" ? "Message the IT agent…" : "Ask AI-HAS IT…";
 
   const regenerate = () => {
@@ -684,12 +686,14 @@ export function Chat({
               </button>
             ))}
           </div>
-          <p className="mt-8 text-sm text-muted">
-            Prefer a person?{" "}
-            <button onClick={talkToHuman} className="font-medium text-salmon-ink underline-offset-4 hover:underline">
-              Talk to a human agent
-            </button>
-          </p>
+          {canTalkToHuman && (
+            <p className="mt-8 text-sm text-muted">
+              Prefer a person?{" "}
+              <button onClick={talkToHuman} className="font-medium text-salmon-ink underline-offset-4 hover:underline">
+                Talk to a human agent
+              </button>
+            </p>
+          )}
         </div>
       </div>
     );
@@ -708,7 +712,7 @@ export function Chat({
             <span className="hidden sm:inline">Mark solved</span>
           </Button>
         )}
-        {!withHuman && conv?.status !== "resolved" && (
+        {canTalkToHuman && !withHuman && conv?.status !== "resolved" && (
           <Button size="sm" variant="tonal" onClick={talkToHuman} disabled={busy}>
             <Icon name="headset" size={16} />
             <span className="hidden sm:inline">Talk to a human</span>
