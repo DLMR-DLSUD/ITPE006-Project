@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import type { User, UserRole } from "./types";
-import { DATA_DIR, read } from "./store";
+import { DATA_DIR, persistStore, read, sharedSecret, syncStore } from "./store";
 
 /**
  * Stateless signed tokens (JWT, HS256) in httpOnly cookies:
@@ -21,6 +21,9 @@ let cachedSecret: string | null = null;
 function secret(): string {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
   if (cachedSecret) return cachedSecret;
+  // MongoDB mode: one secret shared by every server instance (loaded by syncStore)
+  const shared = sharedSecret();
+  if (shared) return (cachedSecret = shared);
   // dev fallback: generate once and persist so sessions survive restarts
   const file = path.join(DATA_DIR, ".jwt-secret");
   try {
@@ -136,13 +139,22 @@ export const isStaff = (u: User) => u.role === "agent" || u.role === "admin";
 /** Wrap a route handler: consistent error format + JSON body parsing helper. */
 export function handler<C = unknown>(fn: (req: Request, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C) => {
+    let res: Response;
     try {
-      return await fn(req, ctx);
+      await syncStore(); // MongoDB mode: start from the latest shared data
+      res = await fn(req, ctx);
     } catch (err) {
       // let Next.js internal control-flow errors (e.g. "bail out of prerendering") propagate
       unstable_rethrow(err);
-      return errorResponse(err);
+      res = errorResponse(err);
     }
+    try {
+      await persistStore(); // MongoDB mode: save before the response leaves (serverless may freeze after)
+    } catch (err) {
+      console.error("[store] save failed:", (err as Error).message);
+      if (res.ok) res = errorResponse(new HttpError(503, "storage_unavailable", "Could not save your changes. Please try again."));
+    }
+    return res;
   };
 }
 

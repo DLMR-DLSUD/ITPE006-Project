@@ -1,5 +1,6 @@
 import { errorResponse, handler, HttpError, jsonBody, requireRole } from "@/lib/auth";
 import { runTurn, type StreamEvent } from "@/lib/assistant";
+import { persistStore } from "@/lib/store";
 
 /**
  * POST /api/v1/chat  { conversationId?: string, message: string }
@@ -24,6 +25,8 @@ export const POST = handler(async (req) => {
         const payload = (await res.json()) as { error: { code: string; message: string } };
         send({ type: "error", error: payload.error });
       } finally {
+        // the turn's changes are made while streaming, after handler() returned: save them now
+        await persistStore().catch((err) => console.error("[chat] save failed:", (err as Error).message));
         controller.close();
       }
     },

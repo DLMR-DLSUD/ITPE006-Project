@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { embed, embedModel, hasLLM, jsonCompletion, similarityRange } from "./llm";
 import { DATA_DIR, read } from "./store";
+import { loadEmbeddings, mongoEnabled, saveEmbeddings } from "./mongo";
 import type { KbDocument } from "./types";
 
 /**
@@ -282,12 +283,22 @@ const embedText = (c: Chunk) => `${c.title} › ${c.section}\n${c.text}`;
 // vectors from different models (OpenAI 1536-d vs Gemini 3072-d) must never mix
 const vecKey = (c: Chunk) => hash(`${embedModel()}|${embedText(c)}`);
 
-function embCache(): Record<string, number[]> {
+async function embCache(): Promise<Record<string, number[]>> {
   if (!g.__aihasEmb) {
-    try {
-      g.__aihasEmb = JSON.parse(fs.readFileSync(EMB_FILE(), "utf8"));
-    } catch {
-      g.__aihasEmb = {};
+    if (mongoEnabled()) {
+      // shared by all server instances, so a fresh instance does not re-embed the KB
+      try {
+        g.__aihasEmb = await loadEmbeddings();
+      } catch (err) {
+        console.warn("[kb] could not load embeddings from MongoDB:", (err as Error).message);
+        return {};
+      }
+    } else {
+      try {
+        g.__aihasEmb = JSON.parse(fs.readFileSync(EMB_FILE(), "utf8"));
+      } catch {
+        g.__aihasEmb = {};
+      }
     }
   }
   return g.__aihasEmb!;
@@ -295,14 +306,20 @@ function embCache(): Record<string, number[]> {
 
 async function chunkVectors(chunks: Chunk[]): Promise<(number[] | null)[] | null> {
   if (!hasLLM()) return null;
-  const cache = embCache();
+  const cache = await embCache();
   const missing = chunks.filter((c) => !cache[vecKey(c)]);
   if (missing.length) {
     try {
       const vecs = await embed(missing.map(embedText));
       missing.forEach((c, i) => (cache[vecKey(c)] = vecs[i]));
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(EMB_FILE(), JSON.stringify(cache));
+      if (mongoEnabled()) {
+        await saveEmbeddings(Object.fromEntries(missing.map((c, i) => [vecKey(c), vecs[i]]))).catch((err) =>
+          console.warn("[kb] could not save embeddings to MongoDB:", (err as Error).message),
+        );
+      } else {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.writeFileSync(EMB_FILE(), JSON.stringify(cache));
+      }
     } catch (err) {
       console.warn("[kb] embedding failed, using BM25 only:", (err as Error).message);
       return null;

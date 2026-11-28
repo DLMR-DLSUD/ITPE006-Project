@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { audit, guardrailEvent, newId, now, read, tx } from "./store";
+import { audit, guardrailEvent, newId, now, read, track, tx } from "./store";
+import { deleteFiles, findFiles, mongoEnabled, putFile } from "./mongo";
 import type { KbDocument, User } from "./types";
 import { chunkDocument, invalidateIndex, listSourceDocs, seedDocId, SEED_DIR, UPLOAD_DIR, warmEmbeddings } from "./kb";
 import { scanDocumentForInjection } from "./guardrails";
@@ -65,6 +66,13 @@ export async function uploadDocument(actor: User, file: File, opts: { title?: st
 
   fs.mkdirSync(path.join(UPLOAD_DIR, "originals"), { recursive: true });
   fs.writeFileSync(path.join(UPLOAD_DIR, "originals", `${doc.id}${ext}`), buf);
+  if (mongoEnabled()) {
+    // serverless instances lose local files: keep the upload in MongoDB, and process it
+    // before the request ends (a frozen function would leave it "queued" forever)
+    await putFile(`originals/${doc.id}${ext}`, buf);
+    await processDocument(doc.id, actor.id);
+    return read((db) => db.kbDocs[doc.id]) ?? doc;
+  }
   void processDocument(doc.id, actor.id); // background job
   return doc;
 }
@@ -81,6 +89,11 @@ export async function processDocument(id: string, actorId: string) {
   setStatus(id, { status: "processing" });
   try {
     const dir = path.join(UPLOAD_DIR, "originals");
+    fs.mkdirSync(dir, { recursive: true });
+    if (mongoEnabled() && !fs.readdirSync(dir).some((f) => f.startsWith(`${id}.`))) {
+      // uploaded on another server instance: fetch the original from MongoDB
+      for (const f of await findFiles([`originals/${id}.`])) fs.writeFileSync(path.join(UPLOAD_DIR, f.name), f.data);
+    }
     const orig = fs.readdirSync(dir).find((f) => f.startsWith(`${id}.`));
     if (!orig) throw new Error("Original file missing");
     const raw = await extractText(fs.readFileSync(path.join(dir, orig)), path.extname(orig).toLowerCase());
@@ -96,6 +109,7 @@ export async function processDocument(id: string, actorId: string) {
     const { chunks } = chunkDocument(md, { docId: id, file: doc.file, version: doc.version });
     if (!chunks.length) throw new Error("Document produced no chunks");
     fs.writeFileSync(path.join(UPLOAD_DIR, `${id}.md`), md);
+    if (mongoEnabled()) await putFile(`${id}.md`, Buffer.from(md, "utf8"));
     setStatus(id, { status: "indexed", chunkCount: chunks.length, error: undefined });
     invalidateIndex();
     await warmEmbeddings().catch(() => undefined);
@@ -123,7 +137,8 @@ export function reindexDocument(actor: User, id: string) {
     db.kbDocs[id] = { ...db.kbDocs[id], version: db.kbDocs[id].version + 1, status: "queued", updatedAt: now() };
     audit(db, actor, "kb.reindexed", id);
   });
-  void processDocument(id, actor.id);
+  // MongoDB mode: the request waits for it (see track) so serverless hosts don't cut it off
+  void track(processDocument(id, actor.id));
 }
 
 export function deleteDocument(actor: User, id: string) {
@@ -137,6 +152,7 @@ export function deleteDocument(actor: User, id: string) {
       fs.rmSync(path.join(UPLOAD_DIR, `${id}.md`), { force: true });
       const dir = path.join(UPLOAD_DIR, "originals");
       if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((f) => f.startsWith(`${id}.`))) fs.rmSync(path.join(dir, f), { force: true });
+      if (mongoEnabled()) void track(deleteFiles([`${id}.`, `originals/${id}.`]));
     }
     audit(db, actor, "kb.deleted", id);
   });

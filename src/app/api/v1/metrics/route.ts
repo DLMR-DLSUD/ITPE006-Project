@@ -1,9 +1,10 @@
-import { read } from "@/lib/store";
+import { read, syncStore } from "@/lib/store";
 import { percentile } from "@/lib/metrics";
 
 /** Prometheus text exposition of core counters. */
 export async function GET(req: Request) {
   void req.url;
+  await syncStore();
   const m = read((db) => {
     const convs = Object.values(db.conversations);
     const lat = db.traces.slice(-1000).map((t) => t.latencyMs / 1000);
