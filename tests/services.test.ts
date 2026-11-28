@@ -5,7 +5,7 @@ import { getAnalytics, percentile } from "@/lib/metrics";
 import { copilot } from "@/lib/copilot";
 import { deleteDocument, listDocuments, reindexDocument, restoreSeeds, uploadDocument } from "@/lib/ingest";
 import { invalidateIndex, retrieve } from "@/lib/kb";
-import { agentQueue, escalate, handBack, resolveConversation, takeOver, createConversation, pushMessage } from "@/lib/conversations";
+import { agentQueue, deleteFromHistory, escalate, getConversationFor, handBack, resolveConversation, takeOver, createConversation, pushMessage } from "@/lib/conversations";
 import { createTicket, setTicketStatus } from "@/lib/tickets";
 import { dateRange, oneOf, paginate, str } from "@/lib/http";
 import { HttpError } from "@/lib/auth";
@@ -37,6 +37,39 @@ describe("analytics", () => {
   it("percentile helper", () => {
     expect(percentile([5, 1, 3, 2, 4], 50)).toBe(3);
     expect(percentile([], 95)).toBe(0);
+  });
+});
+
+describe("deleting chat history", () => {
+  it("hides a chat from its owner but keeps it for staff, and refuses chats that are with an agent", () => {
+    const emp = user("employee@demo.com");
+    const agent = user("agent@demo.com");
+    const [plain, escalated] = tx((db) => {
+      const a = createConversation(db, emp, "printer jam");
+      const b = createConversation(db, emp, "need a human");
+      escalate(db, b, emp, "asked for a person");
+      return [a.id, b.id];
+    });
+
+    expect(deleteFromHistory(emp, plain)).toEqual({ deleted: 1, skipped: 0 });
+    expect(() => read((db) => getConversationFor(db, emp, plain))).toThrow(/not found/i);
+    expect(read((db) => getConversationFor(db, agent, plain).id)).toBe(plain); // IT still sees it
+    expect(() => deleteFromHistory(agent, plain)).toThrow(/own chats/);
+    expect(() => deleteFromHistory(emp, escalated)).toThrow(/with an IT agent/);
+  });
+
+  it("clear all removes the owner's chats except those with an agent", () => {
+    const emp = user("maria.santos@demo.com");
+    const other = user("jose.reyes@demo.com");
+    tx((db) => {
+      createConversation(db, emp, "one");
+      createConversation(db, emp, "two");
+      escalate(db, createConversation(db, emp, "three"), emp, "asked for a person");
+      createConversation(db, other, "not mine");
+    });
+    expect(deleteFromHistory(emp, "all")).toEqual({ deleted: 2, skipped: 1 });
+    const left = read((db) => Object.values(db.conversations).filter((c) => !c.deletedByUserAt).map((c) => c.title).sort());
+    expect(left).toEqual(["not mine", "three"]);
   });
 });
 

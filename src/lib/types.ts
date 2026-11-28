@@ -108,6 +108,8 @@ export interface Conversation {
   firstAgentResponseAt?: string;
   resolvedAt?: string;
   resolvedBy?: "ai" | "human";
+  /** Removed from the requester's history (kept for IT: tickets, audit, analytics). */
+  deletedByUserAt?: string;
   messages: Message[];
 }
 

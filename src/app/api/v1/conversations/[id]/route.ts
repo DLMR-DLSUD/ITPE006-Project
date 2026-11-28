@@ -1,5 +1,5 @@
 import { handler, requireRole } from "@/lib/auth";
-import { getConversationFor } from "@/lib/conversations";
+import { deleteFromHistory, getConversationFor } from "@/lib/conversations";
 import { read } from "@/lib/store";
 
 /** GET /api/v1/conversations/:id – messages + referenced actions (polled by chat & agent UIs) */
@@ -20,4 +20,11 @@ export const GET = handler(async (req, ctx: RouteContext<"/api/v1/conversations/
     };
   });
   return Response.json(data);
+});
+
+/** DELETE /api/v1/conversations/:id – remove one chat from the user's own history */
+export const DELETE = handler(async (req, ctx: RouteContext<"/api/v1/conversations/[id]">) => {
+  const user = requireRole(req);
+  const { id } = await ctx.params;
+  return Response.json(deleteFromHistory(user, id));
 });

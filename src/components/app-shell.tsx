@@ -116,6 +116,34 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
     onNavigate?.();
   };
 
+  const [historyError, setHistoryError] = useState("");
+  const afterDelete = (removedActive: boolean) => {
+    load();
+    window.dispatchEvent(new Event(CONVERSATIONS_CHANGED));
+    if (removedActive) router.replace("/");
+  };
+  async function deleteChat(c: ConvListItem) {
+    if (!confirm(`Delete "${c.title}" from your history?`)) return;
+    setHistoryError("");
+    try {
+      await api(`/api/v1/conversations/${c.id}`, { method: "DELETE" });
+      afterDelete(activeId === c.id);
+    } catch (e) {
+      setHistoryError((e as Error).message);
+    }
+  }
+  async function clearHistory() {
+    if (!confirm("Delete all your chats from your history? Chats that are with an IT agent are kept.")) return;
+    setHistoryError("");
+    try {
+      const r = await api<{ deleted: number; skipped: number }>("/api/v1/conversations", { method: "DELETE" });
+      if (r.skipped) setHistoryError(`${r.skipped} chat${r.skipped === 1 ? " is" : "s are"} with an IT agent and ${r.skipped === 1 ? "was" : "were"} kept.`);
+      afterDelete(Boolean(activeId) && !list.some((c) => c.id === activeId && (c.status === "waiting_agent" || c.status === "agent")));
+    } catch (e) {
+      setHistoryError((e as Error).message);
+    }
+  }
+
   const filtered = query.trim() ? list.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase())) : list;
   const onChat = path === "/";
 
@@ -202,18 +230,32 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
               className="h-9 w-full rounded-full border border-border bg-white pl-9 pr-3 text-sm outline-none focus:border-salmon focus:ring-4 focus:ring-salmon-tint"
             />
           </label>
-          <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted">{query ? `Results (${filtered.length})` : "Recent"}</p>
+          <div className="flex items-center justify-between px-3 pb-1 pt-2">
+            <p className="text-xs font-medium text-muted">{query ? `Results (${filtered.length})` : "Recent"}</p>
+            {!query && list.length > 0 && (
+              <button onClick={clearHistory} className="text-xs font-medium text-muted underline-offset-4 hover:text-salmon-ink hover:underline">
+                Clear all
+              </button>
+            )}
+          </div>
+          {historyError && (
+            <p role="alert" className="px-3 pb-1 text-xs text-salmon-ink">
+              {historyError}
+            </p>
+          )}
           <ul className="scrollbar-thin -mr-1 min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1">
             {filtered.length === 0 && <li className="px-3 py-2 text-sm text-muted">{query ? "No chats match." : "No conversations yet."}</li>}
             {filtered.map((c) => {
               const active = onChat && activeId === c.id;
+              const withAgent = c.status === "waiting_agent" || c.status === "agent";
               return (
-                <li key={c.id}>
+                <li key={c.id} className="group relative">
                   <button
                     onClick={() => go(`/?c=${c.id}`)}
                     aria-current={active ? "page" : undefined}
                     className={cx(
                       "flex h-9 w-full items-center gap-2 rounded-full px-3 text-left text-sm transition-colors",
+                      !withAgent && "pr-9",
                       active ? "bg-salmon-light font-medium text-salmon-ink" : "text-foreground/80 hover:bg-salmon-tint/60",
                     )}
                   >
@@ -221,6 +263,17 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
                     {c.status === "waiting_agent" && <span aria-label="Waiting for agent" className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />}
                     {c.status === "agent" && <Icon name="headset" size={14} className="text-salmon-ink" />}
                   </button>
+                  {/* chats with an IT agent can't be deleted until solved */}
+                  {!withAgent && (
+                    <button
+                      onClick={() => deleteChat(c)}
+                      aria-label={`Delete chat: ${c.title}`}
+                      title="Delete chat"
+                      className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-white hover:text-salmon-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
+                  )}
                 </li>
               );
             })}

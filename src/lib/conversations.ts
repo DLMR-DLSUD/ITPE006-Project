@@ -14,7 +14,41 @@ export function getConversationFor(db: DB, user: User, id: string): Conversation
   const c = db.conversations[id];
   if (!c) throw new HttpError(404, "not_found", "Conversation not found.");
   if (c.userId !== user.id && !isStaff(user)) throw new HttpError(403, "forbidden", "Not your conversation.");
+  // deleted from the requester's history: gone for them, still visible to IT staff
+  if (c.deletedByUserAt && c.userId === user.id) throw new HttpError(404, "not_found", "Conversation not found.");
   return c;
+}
+
+const withAgent = (c: Conversation) => c.status === "waiting_agent" || c.status === "agent";
+
+/**
+ * Remove conversations from the user's own history. Chats currently with an IT agent are
+ * skipped (single delete: refused) so the agent is not left talking to a hidden chat.
+ */
+export function deleteFromHistory(user: User, target: string | "all"): { deleted: number; skipped: number } {
+  return tx((db) => {
+    if (target !== "all") {
+      const c = getConversationFor(db, user, target);
+      if (c.userId !== user.id) throw new HttpError(403, "forbidden", "You can only delete your own chats.");
+      if (withAgent(c)) throw new HttpError(409, "with_agent", "This chat is with an IT agent. Mark it solved first, then delete it.");
+      c.deletedByUserAt = now();
+      audit(db, user, "conversation.deleted", c.id);
+      return { deleted: 1, skipped: 0 };
+    }
+    let deleted = 0;
+    let skipped = 0;
+    for (const c of Object.values(db.conversations)) {
+      if (c.userId !== user.id || c.deletedByUserAt) continue;
+      if (withAgent(c)) {
+        skipped++;
+        continue;
+      }
+      c.deletedByUserAt = now();
+      deleted++;
+    }
+    if (deleted) audit(db, user, "conversation.history_cleared", undefined, `${deleted} chats`);
+    return { deleted, skipped };
+  });
 }
 
 export function createConversation(db: DB, user: User, firstMessage: string): Conversation {
