@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/api";
 import { useSession } from "@/components/session";
 import { ThemeToggle } from "@/components/theme";
-import { cx, Icon, LogoMark, type IconName } from "@/components/ui";
+import { cx, Icon, LogoMark, PasswordInput, type IconName } from "@/components/ui";
 import type { PublicUser } from "@/lib/types";
 
 const DEMO: { email: string; label: string; icon: IconName }[] = [
@@ -193,9 +193,8 @@ function LoginForm() {
           </label>
           <label>
             <span className="sr-only">Password</span>
-            <input
+            <PasswordInput
               className={pillInput}
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

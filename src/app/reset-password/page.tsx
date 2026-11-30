@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/api";
 import { ThemeToggle } from "@/components/theme";
-import { Icon, LogoMark, Spinner } from "@/components/ui";
+import { Icon, LogoMark, PasswordInput, Spinner } from "@/components/ui";
 
 const pillInput =
   "h-11 w-full rounded-full border border-border-strong bg-surface px-5 text-[15px] text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
@@ -81,9 +81,8 @@ function ResetForm() {
           <form onSubmit={submit} className="grid gap-2.5">
             <label>
               <span className="sr-only">New password</span>
-              <input
+              <PasswordInput
                 className={pillInput}
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -94,9 +93,8 @@ function ResetForm() {
             </label>
             <label>
               <span className="sr-only">Confirm new password</span>
-              <input
+              <PasswordInput
                 className={pillInput}
-                type="password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 required

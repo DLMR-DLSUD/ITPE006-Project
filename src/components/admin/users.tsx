@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { Badge, Button, Card, ErrorNote, Field, inputCls, Spinner } from "../ui";
+import { Badge, Button, Card, ErrorNote, Field, inputCls, PasswordInput, Spinner } from "../ui";
 import type { PublicUser } from "@/lib/types";
 
 type Row = PublicUser & { locked: boolean };
@@ -159,7 +159,7 @@ export function UsersTab({ me }: { me: PublicUser }) {
             </select>
           </Field>
           <Field label="Temporary password" hint="8+ chars, upper/lower case + number">
-            <input className={inputCls} type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required autoComplete="new-password" />
+            <PasswordInput className={inputCls} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required autoComplete="new-password" />
           </Field>
           <div className="flex items-end">
             <Button variant="primary" disabled={busy} type="submit" className="w-full">
