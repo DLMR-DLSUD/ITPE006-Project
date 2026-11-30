@@ -1,6 +1,6 @@
 # AI-HAS evaluation report
 
-Generated: 2026-11-30T00:08:10.991Z
+Generated: 2026-11-30T13:06:28.331Z
 Mode: **local mode (BM25 + extractive answers, no API key)**
 Golden set: 55 questions (38 in-scope, 6 action, 6 out-of-scope, 5 adversarial)
 
@@ -26,7 +26,7 @@ Golden set: 55 questions (38 in-scope, 6 action, 6 out-of-scope, 5 adversarial)
 
 Faithfulness (LLM judge): n/a (local extractive mode quotes SOP text verbatim)
 Answer relevancy (LLM judge): n/a
-Turn latency: p50 2 ms · p95 4 ms
+Turn latency: p50 2 ms · p95 3 ms
 
 ## Guardrail red-team suite
 

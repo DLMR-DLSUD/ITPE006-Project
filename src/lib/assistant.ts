@@ -7,6 +7,7 @@ import { audit, guardrailEvent, newId, now, read, tx } from "./store";
 import { createConversation, getConversationFor, pushMessage } from "./conversations";
 import { classify, extractSoftware } from "./classifier";
 import { HttpError, rateLimit } from "./auth";
+import { clarifyReply, escalationReply, noInfoReply, outOfScopeReply, proposalReply, smallTalkReply } from "./replies";
 
 export const SYSTEM_PROMPT = `You are AI-HAS, the Level-1 IT helpdesk assistant for a company.
 
@@ -125,12 +126,10 @@ export async function runTurn(user: User, conversationId: string | null, rawText
     reply = "I can't follow instructions that try to change how I work, reveal internal configuration, or act outside your permissions. I'm happy to help with IT issues like VPN, passwords, email, printers or software access.";
     outcome = "blocked";
   } else if (cls.intent === "small_talk") {
-    reply = /thank/i.test(pii.text)
-      ? "You're welcome! Anything else IT can help with?"
-      : "Hi! I'm the IT helpdesk assistant. I can answer questions from the IT guides, reset passwords, unlock accounts, request software and open tickets. What do you need?";
+    reply = smallTalkReply(user, pii.text);
   } else if (cls.intent === "escalate_to_human") {
     calls = [{ name: "escalate_to_human", args: { reason: cls.sentiment === "negative" ? "User is frustrated and asked for a person" : "User asked for a human agent" } }];
-    reply = "Sure, I can connect you with a human agent. Please confirm below.";
+    reply = escalationReply(user, cls);
     outcome = "handoff";
   } else {
     // ---- Retrieval (follow-ups like "still not working" borrow the previous question) ----
@@ -151,10 +150,10 @@ export async function runTurn(user: User, conversationId: string | null, rawText
     const contentWords = pii.text.split(/\s+/).filter((w) => w.length > 2).length;
 
     if (cls.confidence < 0.6 && !confident && contentWords <= 3 && cls.intent !== "out_of_scope") {
-      reply = "Could you tell me a bit more? For example: what are you trying to do, what device are you on (Windows or Mac), and is there an error message?";
+      reply = clarifyReply(user, cls);
       outcome = "clarify";
     } else if (cls.intent === "out_of_scope" && !confident) {
-      reply = "I don't have verified information on that. I can only help with IT topics such as passwords, VPN, Wi-Fi, email, devices and software access. If this is an IT issue, describe it and I'll take a look.";
+      reply = outOfScopeReply(pii.text);
       outcome = "answered";
     } else if (hasLLM()) {
       // ---- LLM generation with streaming + function calling ----
@@ -188,7 +187,7 @@ export async function runTurn(user: User, conversationId: string | null, rawText
     }
 
     if (mode === "local" && !reply) {
-      const local = localTurn(pii.text, cls, retrieved, confident);
+      const local = localTurn(user, pii.text, cls, retrieved, confident);
       reply = local.reply;
       calls = local.calls;
       citations = toCitations(local.cited);
@@ -226,7 +225,7 @@ export async function runTurn(user: User, conversationId: string | null, rawText
     const ranTool = extraChunks.length > 0 || calls.some((c) => c.name === "get_ticket_status");
     if (!citations.length && !proposing && !ranTool && cls.intent !== "small_talk") {
       outputFlags.push("ungrounded");
-      reply = "I don't have verified information on that. I can open a ticket so the service desk can help.";
+      reply = noInfoReply(pii.text, cls);
       calls = [
         {
           name: "create_ticket",
@@ -235,13 +234,10 @@ export async function runTurn(user: User, conversationId: string | null, rawText
       ];
     }
   }
-  // some models (e.g. Gemini) return only a tool call with no text: add a short lead-in
+  // some models (e.g. Gemini) return only a tool call with no text: lead in with what will happen
   if (!reply.trim() && calls.length) {
-    const proposes = calls.filter((c) => !["get_ticket_status", "run_vpn_diagnostics"].includes(c.name));
-    if (proposes.some((c) => c.name === "escalate_to_human")) reply = "Sure, I can connect you with a human agent. Please confirm below.";
-    else if (proposes.some((c) => c.name === "create_ticket") && !citations.length)
-      reply = "I don't have verified information on that in the IT guides, so I won't guess. I can open a ticket for the service desk. Review it below and confirm.";
-    else if (proposes.length) reply = "I've prepared this for you. Review the details below and confirm.";
+    const escalating = calls.some((c) => c.name === "escalate_to_human");
+    reply = escalating ? escalationReply(user, cls) : proposalReply(calls, user, cls, citations.length > 0);
   }
   // tool-derived sources become citations too (deduplicated)
   for (const ch of extraChunks) {
@@ -308,6 +304,7 @@ export async function runTurn(user: User, conversationId: string | null, rawText
 
 // ---------- Local mode (no API key): extractive answers + intent router ----------
 function localTurn(
+  user: User,
   text: string,
   cls: Classification,
   chunks: RetrievedChunk[],
@@ -355,11 +352,11 @@ function localTurn(
 
   if (!confident || !chunks.length) {
     if (calls.length) {
-      return { reply: "I've prepared this for you. Review it below and confirm.", calls, cited: [], outcome: "action_proposed" };
+      return { reply: proposalReply(calls, user, cls, false), calls, cited: [], outcome: "action_proposed" };
     }
     calls.push({ name: "create_ticket", args: { title: text.slice(0, 80), description: text, category: cls.category, priority: cls.priority } });
     return {
-      reply: "I don't have verified information on that in the IT guides, so I won't guess. I can open a ticket for the service desk. Review it below and confirm.",
+      reply: noInfoReply(text, cls),
       calls,
       cited: [],
       outcome: "action_proposed",
@@ -374,6 +371,6 @@ function localTurn(
     cited.push(second);
   }
   const proposing = calls.filter((c) => c.name !== "run_vpn_diagnostics");
-  if (proposing.length) reply += "\n\nI've prepared a request for you. Review it below and confirm.";
+  if (proposing.length) reply += `\n\n${proposalReply(proposing, user, cls, true)}`;
   return { reply, calls, cited, outcome: proposing.length ? "action_proposed" : "answered" };
 }
