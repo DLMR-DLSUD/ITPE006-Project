@@ -6,6 +6,7 @@ import type {
   AuditEntry,
   Conversation,
   DirectoryAccount,
+  EmailOtp,
   GuardrailEvent,
   KbDocument,
   LlmTrace,
@@ -55,6 +56,8 @@ export interface DB {
   guardrailEvents: GuardrailEvent[];
   audit: AuditEntry[];
   mail: MailMessage[];
+  /** keyed by lower-case email */
+  otps: Record<string, EmailOtp>;
   webhooks: WebhookEndpoint[];
   webhookDeliveries: WebhookDelivery[];
   settings: Settings;
@@ -100,6 +103,7 @@ function empty(): DB {
     guardrailEvents: [],
     audit: [],
     mail: [],
+    otps: {},
     webhooks: [],
     webhookDeliveries: [],
     settings: { ...DEFAULT_SETTINGS },

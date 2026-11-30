@@ -17,7 +17,8 @@ List endpoints accept `?page=&pageSize=` (max 100) and return `{ items, total, p
 | POST | `/auth/refresh` | refresh cookie | Rotates both tokens |
 | POST | `/auth/logout` | any | Clears cookies |
 | GET | `/auth/me` | E A D | Current user |
-| POST | `/auth/register` | public | `{name, email, password, department?}` → creates an **employee** |
+| POST | `/auth/register/otp` | public | `{email, password?}` → emails a 6-digit code (10 min, 5 tries, 30 s resend cooldown). Returns `{sentTo, expiresAt, resendAfterSeconds}`, plus `devCode` when no SMTP server is configured |
+| POST | `/auth/register` | public | `{name, email, password, code, department?}` → verifies the emailed code, then creates an **employee** |
 
 ## Chat
 | Method | Path | Role | Notes |

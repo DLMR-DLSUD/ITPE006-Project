@@ -252,6 +252,15 @@ export interface MailMessage {
   body: string;
 }
 
+/** Pending email verification code for self-registration (one per email, code stored hashed). */
+export interface EmailOtp {
+  email: string;
+  codeHash: string;
+  sentAt: string;
+  expiresAt: string;
+  attempts: number;
+}
+
 export type WebhookEvent = "ticket.created" | "ticket.escalated" | "ticket.resolved" | "action.executed" | "feedback.negative";
 
 export interface WebhookEndpoint {

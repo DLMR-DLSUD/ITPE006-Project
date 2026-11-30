@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { createTransport, type Transporter } from "nodemailer";
 import type { DB } from "./store";
 import { newId, now, read, tx } from "./store";
 import type { Ticket, WebhookEvent } from "./types";
@@ -45,10 +46,28 @@ export const directory = {
   },
 };
 
-// ---------- Email (mock mailbox, stands in for MailHog/SMTP) ----------
+// ---------- Email: built-in mock mailbox (default) or real SMTP ----------
+let smtpTransport: Transporter | null = null;
+
 export const mailer = {
+  /** "smtp" when SMTP_HOST is set; otherwise mail only lands in the in-app Mailbox. */
+  mode(): "smtp" | "mock" {
+    return process.env.SMTP_HOST ? "smtp" : "mock";
+  },
+  /** Records the email in the in-app Mailbox (always). Call inside a transaction. */
   send(db: DB, to: string, subject: string, body: string) {
     db.mail.push({ id: newId(), ts: now(), to: to.toLowerCase(), subject, body });
+  },
+  /** Also sends the email to the real inbox when SMTP is configured. No-op in mock mode. */
+  async deliver(to: string, subject: string, body: string): Promise<void> {
+    if (mailer.mode() === "mock") return;
+    smtpTransport ??= createTransport({
+      host: process.env.SMTP_HOST,
+      port: Number(process.env.SMTP_PORT ?? 587),
+      secure: process.env.SMTP_SECURE === "true", // true for port 465
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? "" } : undefined,
+    });
+    await smtpTransport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text: body });
   },
 };
 

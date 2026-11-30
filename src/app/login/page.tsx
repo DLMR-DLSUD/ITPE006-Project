@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/api";
 import { useSession } from "@/components/session";
@@ -12,6 +12,8 @@ const DEMO: { email: string; label: string; icon: IconName }[] = [
   { email: "agent@demo.com", label: "Agent", icon: "headset" },
   { email: "admin@demo.com", label: "Admin", icon: "chart" },
 ];
+
+type OtpSent = { sentTo: string; devCode?: string; resendAt: number };
 
 const pillInput =
   "h-11 w-full rounded-full border border-border-strong bg-white px-5 text-[15px] text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
@@ -27,23 +29,68 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  // email verification (register step 2)
+  const [otp, setOtp] = useState<OtpSent | null>(null);
+  const [code, setCode] = useState("");
+  const [clock, setClock] = useState(() => Date.now());
+  const resendIn = otp ? Math.max(0, Math.ceil((otp.resendAt - clock) / 1000)) : 0;
 
-  async function submit(e?: React.FormEvent, creds?: { email: string; password: string }) {
-    e?.preventDefault();
+  useEffect(() => {
+    if (!otp) return;
+    const t = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [otp]);
+
+  function finish(user: PublicUser) {
+    const next = params.get("next");
+    router.replace(next && next.startsWith("/") ? next : user.role === "admin" ? "/admin" : user.role === "agent" ? "/agent" : "/");
+  }
+
+  async function run(fn: () => Promise<void>, fallback: string) {
     setBusy(true);
     setError("");
     setInfo("");
     try {
-      const body = creds ?? { email, password, ...(mode === "register" ? { name } : {}) };
-      const r = await api<{ user: PublicUser }>(`/api/v1/auth/${mode === "register" && !creds ? "register" : "login"}`, { method: "POST", json: body });
-      await reload();
-      const next = params.get("next");
-      router.replace(next && next.startsWith("/") ? next : r.user.role === "admin" ? "/admin" : r.user.role === "agent" ? "/agent" : "/");
+      await fn();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not sign in.");
+      setError(err instanceof ApiError ? err.message : fallback);
     } finally {
       setBusy(false);
     }
+  }
+
+  const sendCode = () =>
+    run(async () => {
+      const r = await api<{ sentTo: string; resendAfterSeconds: number; devCode?: string }>("/api/v1/auth/register/otp", {
+        method: "POST",
+        json: { email, password },
+      });
+      setOtp({ sentTo: r.sentTo, devCode: r.devCode, resendAt: Date.now() + r.resendAfterSeconds * 1000 });
+      setClock(Date.now());
+      setCode("");
+    }, "Could not send the code.");
+
+  function submit(e?: React.FormEvent, creds?: { email: string; password: string }) {
+    e?.preventDefault();
+    if (mode === "register" && !creds) {
+      if (!otp) return sendCode();
+      return run(async () => {
+        const r = await api<{ user: PublicUser }>("/api/v1/auth/register", { method: "POST", json: { email, password, name, code } });
+        await reload();
+        finish(r.user);
+      }, "Could not create your account.");
+    }
+    return run(async () => {
+      const r = await api<{ user: PublicUser }>("/api/v1/auth/login", { method: "POST", json: creds ?? { email, password } });
+      await reload();
+      finish(r.user);
+    }, "Could not sign in.");
+  }
+
+  function backToDetails() {
+    setOtp(null);
+    setCode("");
+    setError("");
   }
 
   return (
@@ -75,6 +122,62 @@ function LoginForm() {
           </>
         )}
 
+        {otp ? (
+          <form onSubmit={submit} className="grid gap-2.5">
+            <div className="mb-1 flex flex-col items-center text-center">
+              <span className="grid size-11 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
+                <Icon name="mail" size={20} />
+              </span>
+              <p className="mt-2.5 text-sm text-muted">
+                We sent a 6-digit code to <span className="font-medium text-foreground">{otp.sentTo}</span>. It expires in 10 minutes.
+              </p>
+            </div>
+            {otp.devCode && (
+              <p className="rounded-2xl bg-panel px-4 py-2 text-center text-sm text-muted">
+                Demo mode (no email server): your code is <span className="font-mono font-medium tracking-widest text-foreground">{otp.devCode}</span>
+              </p>
+            )}
+            <label>
+              <span className="sr-only">Verification code</span>
+              <input
+                className={cx(pillInput, "text-center font-mono text-[18px] tracking-[0.5em]")}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                required
+                autoFocus
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\d{6}"
+                placeholder="000000"
+              />
+            </label>
+            {error && (
+              <div role="alert" className="flex items-center gap-2 rounded-2xl bg-bad-soft px-4 py-2.5 text-sm text-bad">
+                <Icon name="alert" size={16} /> {error}
+              </div>
+            )}
+            <button
+              disabled={busy || code.length !== 6}
+              type="submit"
+              className="mt-1 h-11 rounded-full bg-salmon text-[15px] font-medium text-accent-ink shadow-soft transition-colors hover:bg-[#f7705f] active:bg-salmon-deep disabled:opacity-50"
+            >
+              {busy ? "Please wait…" : "Verify and create account"}
+            </button>
+            <div className="flex items-center justify-between px-1 text-sm">
+              <button type="button" onClick={backToDetails} className="text-muted underline-offset-4 hover:text-foreground hover:underline">
+                Change email
+              </button>
+              <button
+                type="button"
+                disabled={busy || resendIn > 0}
+                onClick={sendCode}
+                className="font-medium text-salmon-ink underline-offset-4 hover:underline disabled:text-muted disabled:no-underline"
+              >
+                {resendIn > 0 ? `Resend code in ${resendIn}s` : "Resend code"}
+              </button>
+            </div>
+          </form>
+        ) : (
         <form onSubmit={submit} className="grid gap-2.5">
           {mode === "register" && (
             <label>
@@ -108,16 +211,18 @@ function LoginForm() {
             type="submit"
             className="mt-1 h-11 rounded-full bg-salmon text-[15px] font-medium text-accent-ink shadow-soft transition-colors hover:bg-[#f7705f] active:bg-salmon-deep disabled:opacity-50"
           >
-            {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
+            {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Continue"}
           </button>
+          {mode === "register" && <p className="px-1 text-center text-xs text-muted">We&apos;ll email you a code to verify your address.</p>}
         </form>
+        )}
 
         <button
           type="button"
           className="mt-3 w-full text-center text-sm font-medium text-salmon-ink underline-offset-4 hover:underline"
           onClick={() => {
             setMode(mode === "login" ? "register" : "login");
-            setError("");
+            backToDetails();
             setInfo("");
           }}
         >

@@ -3,7 +3,7 @@
 > 📸 Screenshot placeholders are marked **[SCREENSHOT: …]** for the team to capture.
 
 ## Signing in
-Open http://localhost:3000. You'll be sent to **Sign in**. Use your account, or click one of the demo accounts (password `Demo@1234`). New employees can create their own account with **Create an employee account**. Agent and admin roles are assigned by an admin.
+Open http://localhost:3000. You'll be sent to **Sign in**. Use your account, or click one of the demo accounts (password `Demo@1234`). New employees can create their own account with **Create an employee account**: enter your name, email and password, then type the 6-digit code we email you (in demo mode, without an email server, the code is shown on screen and also lands in your **Mailbox**). Agent and admin roles are assigned by an admin.
 
 [SCREENSHOT: login page with demo accounts]
 

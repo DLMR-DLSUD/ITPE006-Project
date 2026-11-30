@@ -14,7 +14,7 @@ The team chose to **extend the existing Next.js app** rather than build the refe
 | WebSockets for live updates | Short polling (2.5 s chat/agent, 4 s queue) | Works on any host without a socket server. The UI shows the same "real-time" behaviour |
 | shadcn/ui + Recharts | Tailwind components + lightweight SVG/CSS charts with hover tooltips | Fewer dependencies; custom pastel design system |
 | bcrypt | scrypt (Node `crypto`) | Equivalent memory-hard KDF without a native module |
-| MailHog | Built-in **Mailbox** page (mock SMTP inbox per user) | No extra container. Swap `mailer.send` for nodemailer + SMTP |
+| MailHog | Built-in **Mailbox** page (mock SMTP inbox per user) | No extra container. Set `SMTP_HOST` (see SETUP) to also send real email via nodemailer |
 | Mock AD/LDAP | `directory` in `integrations.ts` (lock state, reset links, simulated outage) | Same interface for a real LDAP/Graph API implementation |
 | Jira real or mock | Both: `JIRA_MODE=real` uses Jira Cloud REST v3; mock by default | The real mode is implemented but untested here (no Jira credentials) |
 | Microsoft Presidio | Custom regex recognisers + Luhn validation, tuned for PH and US identifiers | Presidio is Python-only |

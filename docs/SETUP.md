@@ -66,6 +66,7 @@ Data persists in the `aihas-data` volume (`docker compose down -v` wipes it).
 | OpenAI | `LLM_PROVIDER=openai` + `OPENAI_API_KEY`. Model and pricing can be overridden in `.env` |
 | Google Gemini | `LLM_PROVIDER=gemini` + `GEMINI_API_KEY` (uses Google's OpenAI-compatible endpoint; default `gemini-3.1-flash-lite` + `gemini-embedding-001`). After switching, check **Admin → Knowledge base → Search test** cosine scores and tune `GEMINI_SIM_FLOOR`/`GEMINI_SIM_CEIL` so off-topic questions stay below the confidence threshold, then run `npm run eval` |
 | Jira Cloud | `JIRA_MODE=real`, `JIRA_BASE_URL=https://<site>.atlassian.net`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`. For the status sync, add a Jira webhook to `POST {APP_URL}/api/v1/webhooks/jira?secret=<JIRA_WEBHOOK_SECRET>` |
+| Email (SMTP) | `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_SECURE=true` for port 465, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`. Emails (e.g. sign-up verification codes) then go to real inboxes as well as the in-app Mailbox, and the sign-up page stops showing the code on screen |
 | n8n / Make / Zapier | Admin → Webhooks (per-endpoint secrets), or `AUTOMATION_WEBHOOK_URL` + `WEBHOOK_SECRET` |
 | Embedding the widget | Add `<script src="http://localhost:3000/widget.js" defer></script>` to any page on the same site. Set `WIDGET_ALLOWED_ORIGINS` to restrict framing |
 
