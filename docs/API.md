@@ -19,6 +19,8 @@ List endpoints accept `?page=&pageSize=` (max 100) and return `{ items, total, p
 | GET | `/auth/me` | E A D | Current user |
 | POST | `/auth/register/otp` | public | `{email, password?}` → emails a 6-digit code (10 min, 5 tries, 30 s resend cooldown). Returns `{sentTo, expiresAt, resendAfterSeconds}`, plus `devCode` when no SMTP server is configured |
 | POST | `/auth/register` | public | `{name, email, password, code, department?}` → verifies the emailed code, then creates an **employee** |
+| GET | `/auth/reset-password?token=` | public | Checks a reset link before the form is shown → `{email, expiresAt}`. `400 invalid_token` (unknown or already used) or `400 token_expired` |
+| POST | `/auth/reset-password` | public | `{token, password}` → sets a new sign-in password from the one-time link the `reset_password` tool emails (15 min, single use; a newer link cancels older ones). Also unlocks the directory account. Only a SHA-256 hash of the token is stored |
 
 ## Chat
 | Method | Path | Role | Notes |

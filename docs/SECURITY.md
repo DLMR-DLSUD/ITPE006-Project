@@ -23,6 +23,9 @@ The role is re-read from the store on every request, so demoting a user takes ef
 - **HS256 JWT** access token (15 min) and refresh token (7 days, sent only to `/api/v1/auth`), both in `HttpOnly; SameSite=Lax` cookies (`Secure` in production). Refresh rotates both tokens, and a refresh token can't be used as an access token.
 - `JWT_SECRET` comes from `.env`. Without it, a random secret is generated once into `data/.jwt-secret`.
 - Login rate limit: 10 attempts per minute per email. Failed logins are audited.
+- **Self-registration needs an emailed 6-digit code.** Only a SHA-256 hash of the code is stored. It expires after 10 minutes, a correct code is used up, 5 wrong tries cancel it, and a new code can be requested only every 30 seconds. Without an SMTP server (demo mode) the code is shown on screen, so production deployments must set `SMTP_*`.
+- **Password reset links** from the `reset_password` tool are single-use and expire after 15 minutes; a newer link cancels older ones. Only a SHA-256 hash of the 24-byte random token is stored. Using the link sets the new password and unlocks the account.
+- Demo accounts (`@demo.com`) never receive real email, so the app never sends mail to a domain it doesn't own.
 
 ## Guardrails
 

@@ -54,8 +54,9 @@ Faithfulness and relevancy are **n/a in local mode**: answers are quoted verbati
 | PII samples fully redacted | 10/10 (100%) |
 
 ### Tests and coverage
-- **132 tests pass** (8 files), including mocked Gemini request/stream tests.
-- Coverage of `src/lib`: **87.5% statements, 77% branches, 89% functions**. CI fails below 70%.
+- **151 tests pass** (13 files), including mocked Gemini request/stream tests, email-code sign-up, the password reset link, clickable email links and the context-based replies.
+- Coverage of `src/lib`: **84.5% statements, 77.9% branches, 86.6% functions** (30 Nov 2026). CI fails below 70%.
+- On Windows, open the project as `C:\…`, not `c:\…`: with a lowercase drive letter the coverage tool counts every file twice and reports about 38%.
 
 ### Load test (dev server, laptop, 50 users × 60 s, store already holding ~800 conversations)
 | Metric | Before store cache | After store cache |

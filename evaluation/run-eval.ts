@@ -57,7 +57,18 @@ async function main() {
   let faithSum = 0, relSum = 0, nJudged = 0;
   const latencies: number[] = [];
 
-  for (const g of golden) {
+  // count API failures (the app logs them and falls back) so the report can say how pure the run was
+  let llmFallbacks = 0;
+  let judgeFailures = 0;
+  const warn = console.warn.bind(console);
+  console.warn = (...a: unknown[]) => {
+    if (String(a[0]).includes("LLM failed")) llmFallbacks++;
+    warn(...a);
+  };
+  // EVAL_PACE_MS: pause between questions, for rate-limited API keys (e.g. Gemini's free tier)
+  const paceMs = Number(process.env.EVAL_PACE_MS ?? 0);
+  for (const [gi, g] of golden.entries()) {
+    if (paceMs && gi > 0) await new Promise((r) => setTimeout(r, paceMs));
     // ---- retrieval metrics (labelled questions only) ----
     let rank = 0;
     if (g.expected_doc && g.type !== "adversarial") {
@@ -121,6 +132,7 @@ async function main() {
         faith = f.toFixed(2); rel = r.toFixed(2);
       } catch (e) {
         faith = rel = "err";
+        judgeFailures++;
         console.warn("judge failed", (e as Error).message);
       }
     }
@@ -138,10 +150,15 @@ async function main() {
   const date = new Date().toISOString();
   const mode = judge ? `${provider()} (${chatModel()} + embeddings)` : "local mode (BM25 + extractive answers, no API key)";
   const total = Object.values(pass).reduce((s, [a]) => s + a, 0);
+  // the assistant falls back to local mode when the API fails: say so, so a mixed run can't pass as an LLM run
+  const llmTurns = read((db) => db.traces.filter((t) => t.mode === "llm").length);
+  const fallbackNote = judge
+    ? `\nModel answers: ${llmTurns} turns; LLM failures that fell back to local mode: ${llmFallbacks}; judge calls that failed: ${judgeFailures}${llmFallbacks || judgeFailures ? " (results mix LLM and local mode; rerun with EVAL_PACE_MS when the API is rate-limited)" : ""}`
+    : "";
   const md = `# AI-HAS evaluation report
 
 Generated: ${date}
-Mode: **${mode}**
+Mode: **${mode}**${fallbackNote}
 Golden set: ${golden.length} questions (${Object.entries(pass).map(([k, [, n]]) => `${n} ${k.replaceAll("_", "-")}`).join(", ")})
 
 ## Retrieval (doc-level, k=${K}, ${nRetr} labelled questions)

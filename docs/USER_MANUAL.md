@@ -3,7 +3,7 @@
 > 📸 Screenshot placeholders are marked **[SCREENSHOT: …]** for the team to capture.
 
 ## Signing in
-Open http://localhost:3000. You'll be sent to **Sign in**. Use your account, or click one of the demo accounts (password `Demo@1234`). New employees can create their own account with **Create an employee account**: enter your name, email and password, then type the 6-digit code we email you (in demo mode, without an email server, the code is shown on screen and also lands in your **Mailbox**). Agent and admin roles are assigned by an admin.
+Open http://localhost:3000. If you aren't signed in you'll see the landing page; click **Sign in** or **Try the live demo**. Use your account, or click one of the demo accounts (password `Demo@1234`). New employees can create their own account with **Create an employee account**: enter your name, email and password, then type the 6-digit code we email you (in demo mode, without an email server, the code is shown on screen and also lands in your **Mailbox**). Agent and admin roles are assigned by an admin.
 
 [SCREENSHOT: login page with demo accounts]
 
@@ -28,7 +28,7 @@ Open http://localhost:3000. You'll be sent to **Sign in**. Use your account, or 
 ### Let the assistant do things for you
 For password resets, account unlocks, software access and tickets, the assistant prepares a request card.
 - Check and edit the details, then press **Confirm**. Nothing happens until you confirm, and **Cancel** discards it.
-- **Password reset**: a one-time link is emailed to you. Open **Mailbox** to see it.
+- **Password reset**: a one-time link is emailed to you (to your real inbox when the server sends email, and always to **Mailbox**). Click it to open the reset page in a new tab, then choose a new password and sign in with it. The link works once and expires after 15 minutes. Resetting also unlocks your account.
 - **Software access**: add a business justification. The request waits for approval and the card updates by itself when it's decided.
 - If a system is down, the card shows **Failed** with an explanation. Try again later or talk to a human.
 

@@ -297,7 +297,10 @@ erDiagram
 | `src/lib/guardrails.ts` | PII redaction (Luhn-checked cards), injection heuristics + LLM check, output checks |
 | `src/lib/classifier.ts` | Intent, P1–P4 priority, category, sentiment, confidence |
 | `src/lib/actions.ts` | Tool schemas (strict JSON), propose/confirm/execute, approvals |
-| `src/lib/integrations.ts` | Mock directory, mailbox, Jira (real/mock), retry/backoff, signed webhooks |
+| `src/lib/integrations.ts` | Mock directory (with hashed one-time reset tokens), mailbox + real SMTP, Jira (real/mock), retry/backoff, signed webhooks |
+| `src/lib/replies.ts` | The assistant's own replies, built from the person, the triage result and the proposed action |
+| `src/lib/otp.ts` | Email verification codes for self-registration |
+| `src/lib/links.ts` | Clickable links in Mailbox and HTML email |
 | `src/lib/conversations.ts` | Escalation, takeover, reply, hand-back, resolve, SLA queue |
 | `src/lib/metrics.ts` | Analytics: deflection, MTTR, latency percentiles, cost, gaps |
 | `src/lib/auth.ts` | JWT, cookies, `requireRole`, error format, rate limiting |
