@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createTransport, type Transporter } from "nodemailer";
+import { textToHtml } from "./links";
 import type { DB } from "./store";
 import { newId, now, read, tx } from "./store";
 import type { Ticket, WebhookEvent } from "./types";
@@ -91,7 +92,8 @@ export const mailer = {
       greetingTimeout: 10_000,
       socketTimeout: 15_000,
     });
-    await smtpTransport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text: body });
+    // plain text plus an HTML version, so links are clickable and open in a new tab
+    await smtpTransport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text: body, html: textToHtml(body) });
   },
 };
 

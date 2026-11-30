@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { RequireRole } from "@/components/session";
 import { Button, Card, cx, Empty, ErrorNote, Spinner, Tabs, timeAgo } from "@/components/ui";
+import { splitLinks } from "@/lib/links";
 import type { MailMessage, PublicUser } from "@/lib/types";
 
 /** Mock mailbox (stands in for MailHog): password-reset links and notifications land here. */
@@ -93,7 +94,17 @@ function Mailbox({ user }: { user: PublicUser }) {
               <p className="mb-3 text-xs text-muted">
                 From: it-servicedesk@demo.com · To: {selected.to} · {new Date(selected.ts).toLocaleString()}
               </p>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed">{selected.body}</p>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                {splitLinks(selected.body).map((p, i) =>
+                  p.href ? (
+                    <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="font-medium text-salmon-ink underline underline-offset-2 hover:no-underline">
+                      {p.text}
+                    </a>
+                  ) : (
+                    <span key={i}>{p.text}</span>
+                  ),
+                )}
+              </p>
             </article>
           ) : (
             <Empty icon="✉️" title="Select an email" />
