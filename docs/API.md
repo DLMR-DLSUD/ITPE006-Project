@@ -104,5 +104,5 @@ crypto.createHmac("sha256", secret).update(rawBody).digest("hex") === signature.
 ## Ops
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/health` | `{status, checks: {store, users, kbChunks, llm, jira}}` |
-| GET | `/metrics` | Prometheus text: conversations, AI-resolved, escalations, tokens, tool calls, guardrail events, latency quantiles |
+| GET | `/health` | Public liveness probe: `{status, checks: {store, users, kbChunks, llm, jira}}` |
+| GET | `/metrics` | Admin session, or `Authorization: Bearer $METRICS_TOKEN` for scrapers. Prometheus text: conversations, AI-resolved, escalations, tokens, tool calls, guardrail events, latency quantiles |

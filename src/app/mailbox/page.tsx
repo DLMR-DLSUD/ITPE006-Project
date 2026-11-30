@@ -57,7 +57,7 @@ function Mailbox({ user }: { user: PublicUser }) {
         </div>
       </div>
       {error && <ErrorNote error={error} onRetry={load} />}
-      <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card className="p-2">
           {!items ? (
             <div className="p-2">

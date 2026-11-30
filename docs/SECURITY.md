@@ -14,6 +14,8 @@ Every protected route calls `requireRole(req, ...roles)` server-side. The UI hid
 | Approve/reject access requests | ❌ | ✅ (as manager delegate) | ✅ |
 | Analytics, KB management, users, settings, webhooks, audit/tool logs | ❌ | ❌ | ✅ |
 
+Public by design: `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/logout`, the liveness probe `/health` (status and counts only, used by Render/Docker health checks) and `/webhooks/jira` (checks `JIRA_WEBHOOK_SECRET` in constant time). `/metrics` needs an **admin session** or `Authorization: Bearer $METRICS_TOKEN` for a Prometheus scraper.
+
 The role is re-read from the store on every request, so demoting a user takes effect immediately even with a valid token. Admins can't remove their own admin role or disable themselves.
 
 ## Authentication

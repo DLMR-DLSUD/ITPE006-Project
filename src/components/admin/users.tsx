@@ -29,16 +29,69 @@ export function UsersTab({ me }: { me: PublicUser }) {
     }
   }
 
+  // shared by the phone cards and the desktop table
+  const roleSelect = (u: Row, className = "") => (
+    <select
+      aria-label={`Role for ${u.email}`}
+      className={`${inputCls} h-10 w-auto py-1 ${className}`}
+      value={u.role}
+      disabled={u.id === me.id}
+      onChange={(e) => patch(u.id, { role: e.target.value })}
+    >
+      <option value="employee">employee</option>
+      <option value="agent">agent</option>
+      <option value="admin">admin</option>
+    </select>
+  );
+  const directory = (u: Row) => (u.disabled ? <Badge tone="bad">disabled</Badge> : u.locked ? <Badge tone="warn">locked</Badge> : <Badge tone="good">active</Badge>);
+  const actions = (u: Row) => (
+    <>
+      {u.locked && (
+        <Button size="sm" variant="mint" onClick={() => patch(u.id, { unlock: true })}>
+          Unlock
+        </Button>
+      )}
+      {u.id !== me.id && (
+        <Button size="sm" variant={u.disabled ? "secondary" : "danger"} onClick={() => patch(u.id, { disabled: !u.disabled })}>
+          {u.disabled ? "Enable" : "Disable"}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-4">
       {error && <ErrorNote error={error} />}
-      <Card className="p-0">
+      <Card className="overflow-hidden p-0">
         {!rows ? (
           <div className="p-4">
             <Spinner />
           </div>
         ) : (
-          <div className="overflow-x-auto p-2">
+          <>
+          <ul className="divide-y divide-border sm:hidden">
+            {rows.map((u) => (
+              <li key={u.id} className="space-y-2.5 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {u.name} {u.id === me.id && <Badge tone="mint">you</Badge>}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {u.email}
+                      {u.department && ` · ${u.department}`}
+                    </p>
+                  </div>
+                  {directory(u)}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {roleSelect(u, "flex-1")}
+                  {actions(u)}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto p-2 sm:block">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-border">
@@ -57,47 +110,23 @@ export function UsersTab({ me }: { me: PublicUser }) {
                       <span className="block text-xs text-muted">{u.email}</span>
                     </td>
                     <td className="py-2 pr-2 text-muted">{u.department}</td>
+                    <td className="py-2 pr-2">{roleSelect(u)}</td>
+                    <td className="py-2 pr-2">{directory(u)}</td>
                     <td className="py-2 pr-2">
-                      <select
-                        aria-label={`Role for ${u.email}`}
-                        className={`${inputCls} w-auto py-1`}
-                        value={u.role}
-                        disabled={u.id === me.id}
-                        onChange={(e) => patch(u.id, { role: e.target.value })}
-                      >
-                        <option value="employee">employee</option>
-                        <option value="agent">agent</option>
-                        <option value="admin">admin</option>
-                      </select>
-                    </td>
-                    <td className="py-2 pr-2">
-                      {u.disabled ? <Badge tone="bad">disabled</Badge> : u.locked ? <Badge tone="warn">locked</Badge> : <Badge tone="good">active</Badge>}
-                    </td>
-                    <td className="py-2 pr-2">
-                      <div className="flex justify-end gap-1">
-                        {u.locked && (
-                          <Button size="sm" variant="mint" onClick={() => patch(u.id, { unlock: true })}>
-                            Unlock
-                          </Button>
-                        )}
-                        {u.id !== me.id && (
-                          <Button size="sm" variant={u.disabled ? "secondary" : "danger"} onClick={() => patch(u.id, { disabled: !u.disabled })}>
-                            {u.disabled ? "Enable" : "Disable"}
-                          </Button>
-                        )}
-                      </div>
+                      <div className="flex justify-end gap-1">{actions(u)}</div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
       <Card>
         <h3 className="mb-3 font-medium">➕ Add user</h3>
         <form
-          className="grid gap-3 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);

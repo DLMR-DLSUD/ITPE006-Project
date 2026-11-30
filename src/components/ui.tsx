@@ -62,6 +62,9 @@ const ICONS = {
   trending: ["M22 7 13.5 15.5 8.5 10.5 2 17", "M16 7h6v6"],
   paperclip: ["m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"],
   calendar: ["M8 2v4", "M16 2v4", "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M3 10h18"],
+  sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.41 1.41", "m17.66 17.66 1.41 1.41", "M2 12h2", "M20 12h2", "m6.34 17.66-1.41 1.41", "m19.07 4.93-1.41 1.41"],
+  moon: ["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+  monitor: ["M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M8 21h8", "M12 17v4"],
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -123,8 +126,8 @@ export function Wordmark({ size = 22, className }: { size?: number; className?: 
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "mint" | "tonal";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-salmon text-accent-ink font-medium shadow-soft hover:bg-[#f7705f] active:bg-salmon-deep",
-  secondary: "border border-border-strong bg-white text-foreground hover:bg-panel active:bg-salmon-tint",
+  primary: "bg-salmon text-accent-ink font-medium shadow-soft hover:bg-salmon-hover active:bg-salmon-deep",
+  secondary: "border border-border-strong bg-surface text-foreground hover:bg-panel active:bg-salmon-tint",
   tonal: "bg-salmon-tint text-salmon-ink font-medium hover:bg-salmon-light",
   ghost: "text-muted hover:bg-panel hover:text-foreground active:bg-salmon-tint",
   danger: "bg-bad-soft text-bad font-medium hover:brightness-95",
@@ -220,7 +223,7 @@ function ConfirmDialog({ title, message, confirmLabel = "Confirm", cancelLabel =
         onClose(false);
       }}
       onClick={(e) => e.target === ref.current && onClose(false)} // click on the backdrop
-      className="rise-in m-auto w-[calc(100%-32px)] max-w-[400px] rounded-[24px] border border-border bg-white p-0 text-foreground shadow-lift backdrop:bg-foreground/25 backdrop:backdrop-blur-[2px]"
+      className="rise-in m-auto w-[calc(100%-32px)] max-w-[400px] rounded-[24px] border border-border bg-surface p-0 text-foreground shadow-lift backdrop:bg-foreground/25 backdrop:backdrop-blur-[2px]"
     >
       <div className="p-6">
         <div className="flex items-start gap-3">
@@ -256,7 +259,9 @@ function ConfirmDialog({ title, message, confirmLabel = "Confirm", cancelLabel =
 /* ------------------------------------------------------------ surfaces */
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("rounded-[20px] border border-border bg-white p-5 shadow-soft", className)}>{children}</div>;
+  // default padding only when the caller sets none: "p-5 p-0" would otherwise resolve to p-5 (stylesheet order)
+  const customPadding = /(^|\s)p-\S+/.test(className ?? "");
+  return <div className={cx("rounded-[20px] border border-border bg-surface shadow-soft", !customPadding && "p-4 sm:p-5", className)}>{children}</div>;
 }
 
 type Tone = "accent" | "good" | "warn" | "bad" | "muted" | "peach" | "mint";
@@ -265,7 +270,7 @@ const TONES: Record<Tone, string> = {
   good: "bg-good-soft text-good",
   warn: "bg-warn-soft text-warn",
   bad: "bg-bad-soft text-bad",
-  muted: "bg-[#f1f3f4] text-muted",
+  muted: "bg-chip text-muted",
   peach: "bg-salmon-light text-salmon-ink",
   mint: "bg-good-soft text-good",
 };
@@ -358,8 +363,19 @@ export function ErrorNote({ error, onRetry }: { error: string; onRetry?: () => v
 
 /** Pill segmented tabs. */
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number; icon?: IconName }[]; value: T; onChange: (t: T) => void }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  // on narrow screens the strip scrolls sideways: keep the active tab visible (scrolls the strip only, never the page)
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    const left = active.offsetLeft - list.offsetLeft;
+    if (left < list.scrollLeft || left + active.offsetWidth > list.scrollLeft + list.clientWidth) {
+      list.scrollTo({ left: Math.max(0, left - 16), behavior: "smooth" });
+    }
+  }, [value]);
   return (
-    <div className="scrollbar-thin flex gap-1 overflow-x-auto" role="tablist">
+    <div ref={listRef} className="scrollbar-thin -mx-1 flex max-w-full gap-1 overflow-x-auto px-1" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -373,7 +389,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
         >
           {t.icon && <Icon name={t.icon} size={18} />}
           {t.label}
-          {t.count !== undefined && t.count > 0 && <span className="tabular rounded-full bg-salmon-deep px-1.5 text-[11px] font-medium leading-5 text-white">{t.count}</span>}
+          {t.count !== undefined && t.count > 0 && <span className="tabular rounded-full bg-salmon-press px-1.5 text-[11px] font-medium leading-5 text-white">{t.count}</span>}
         </button>
       ))}
     </div>
@@ -381,7 +397,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 }
 
 export const inputCls =
-  "w-full rounded-xl border border-border-strong bg-white px-3.5 py-2 text-sm text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
+  "w-full rounded-xl border border-border-strong bg-surface px-3.5 py-2 text-sm text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (

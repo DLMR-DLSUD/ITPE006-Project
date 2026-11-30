@@ -1,10 +1,22 @@
-import { read, syncStore } from "@/lib/store";
+import { timingSafeEqual } from "node:crypto";
+import { handler, requireRole } from "@/lib/auth";
+import { read } from "@/lib/store";
 import { percentile } from "@/lib/metrics";
 
-/** Prometheus text exposition of core counters. */
-export async function GET(req: Request) {
-  void req.url;
-  await syncStore();
+/** True when the request carries `Authorization: Bearer <METRICS_TOKEN>` (constant-time compare). */
+function hasScrapeToken(req: Request): boolean {
+  const expected = process.env.METRICS_TOKEN;
+  if (!expected) return false;
+  const given = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
+  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+}
+
+/**
+ * Prometheus text exposition of core counters.
+ * Access: an admin session, or a scraper sending `Authorization: Bearer $METRICS_TOKEN`.
+ */
+export const GET = handler(async (req) => {
+  if (!hasScrapeToken(req)) requireRole(req, "admin");
   const m = read((db) => {
     const convs = Object.values(db.conversations);
     const lat = db.traces.slice(-1000).map((t) => t.latencyMs / 1000);
@@ -44,4 +56,4 @@ export async function GET(req: Request) {
     `aihas_response_latency_seconds{quantile="0.95"} ${m.p95}`,
   ];
   return new Response(lines.join("\n") + "\n", { headers: { "Content-Type": "text/plain; version=0.0.4" } });
-}
+});

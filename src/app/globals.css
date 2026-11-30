@@ -1,9 +1,13 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the resolved theme on <html data-theme> (set before paint in layout.tsx) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /*
- * AI-HAS IT — warm white & salmon, light theme only.
+ * AI-HAS IT — warm white & salmon, with a warm charcoal dark theme.
  * Raw palette first, then semantic tokens. Legacy token names (coral, peach, butter, mint,
  * user-bubble…) are kept and remapped so every screen picks up the new look.
+ * Components use tokens only (bg-surface, text-muted…), so the dark block below re-themes everything.
  */
 :root {
   color-scheme: light;
@@ -58,8 +62,74 @@
   --series-2: #8a3b33;
   --grid: #f1e4e1;
 
+  /* interaction states & overlays */
+  --salmon-hover: #f7705f; /* primary (salmon) button hover */
+  --salmon-deep-hover: #d4574d; /* send button hover */
+  --salmon-press: #c2453b; /* send button pressed; white text stays AA */
+  --chip: #f1f3f4; /* neutral chip / disabled fill */
+  --scrim: #1f1f1f; /* modal & drawer backdrops (used with /opacity) */
+  --glow: #ffe4de;
+  --gradient-from: #c2453b;
+  --gradient-mid: #e0645a;
+  --gradient-to: #e9705f;
+
   --shadow-soft: 0 1px 2px rgba(250, 128, 114, 0.08), 0 8px 24px rgba(250, 128, 114, 0.08);
   --shadow-lift: 0 2px 6px rgba(250, 128, 114, 0.1), 0 16px 40px rgba(250, 128, 114, 0.12);
+}
+
+/* Dark theme: warm charcoal surfaces, salmon kept as the accent. Text pairs are AA (≥ 4.5:1). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --salmon: #fa8072;
+  --salmon-light: #4a2723; /* active nav / chip fill, paired with --salmon-ink text */
+  --salmon-tint: #36201d;
+  --salmon-deep: #e0645a;
+  --salmon-ink: #ffada0;
+  --salmon-soft-end: #ffb4a2;
+  --panel: #1b1615;
+
+  --background: #141110;
+  --surface: #1f1a19;
+  --surface-2: #262019;
+  --border: #332b29;
+  --border-strong: #463b38;
+  --foreground: #efe8e6;
+  --muted: #b5aba8;
+  --faint: #a39894;
+  --placeholder: #7f7470;
+
+  --accent-ink: #1f1f1f;
+
+  --success: #5bb974;
+  --warning: #fbbc04;
+  --error: #f28b82;
+  --good: #81c995;
+  --good-soft: #1c3124;
+  --warn: #fdd663;
+  --warn-soft: #382d10;
+  --bad: #f6aea9;
+  --bad-soft: #3d1e1c;
+
+  --user-ink: #efe8e6;
+
+  --bar: #f0786b;
+  --series-1: #f0786b;
+  --series-2: #f9c4bb;
+  --grid: #332b29;
+
+  --salmon-hover: #fb9184;
+  --salmon-deep-hover: #ea6f64;
+  --salmon-press: #c2453b;
+  --chip: #2c2523;
+  --scrim: #000000;
+  --glow: #3a1f1b;
+  --gradient-from: #ff9a8c;
+  --gradient-mid: #fa8072;
+  --gradient-to: #ffb4a2;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 2px 6px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.4);
 }
 
 @theme inline {
@@ -97,6 +167,11 @@
   --color-bad-soft: var(--bad-soft);
   --color-user-bubble: var(--user-bubble);
   --color-user-ink: var(--user-ink);
+  --color-salmon-hover: var(--salmon-hover);
+  --color-salmon-deep-hover: var(--salmon-deep-hover);
+  --color-salmon-press: var(--salmon-press);
+  --color-chip: var(--chip);
+  --color-scrim: var(--scrim);
   --font-sans: var(--font-google-sans), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --shadow-soft: var(--shadow-soft);
@@ -146,12 +221,17 @@ body {
 
 /* soft salmon glow behind hero content */
 .ai-glow {
-  background: radial-gradient(ellipse 60% 50% at 50% 42%, #ffe4de 0%, rgba(255, 228, 222, 0.55) 35%, rgba(255, 255, 255, 0) 72%);
+  background: radial-gradient(
+    ellipse 60% 50% at 50% 42%,
+    var(--glow) 0%,
+    color-mix(in srgb, var(--glow) 55%, transparent) 35%,
+    transparent 72%
+  );
 }
 
-/* gradient wording ("IT help") — kept dark enough for AA large text */
+/* gradient wording ("IT help") — AA for large text on both themes */
 .gradient-text {
-  background: linear-gradient(90deg, #c2453b 0%, #e0645a 55%, #e9705f 100%);
+  background: linear-gradient(90deg, var(--gradient-from) 0%, var(--gradient-mid) 55%, var(--gradient-to) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

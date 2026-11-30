@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/components/api";
 import { RequireRole } from "@/components/session";
+import { RichText } from "@/components/rich-text";
 import { Badge, Button, Card, Empty, ErrorNote, Field, inputCls, PRIORITY_TONE, Spinner, StatusBadge, Tabs, TICKET_STATUS, timeAgo } from "@/components/ui";
 import type { PublicUser, Ticket, TicketEvent } from "@/lib/types";
 
@@ -64,6 +65,11 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
     const t = setTimeout(load, 0);
     return () => clearTimeout(t);
   }, [load]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   async function patch(body: Record<string, unknown>) {
     setBusy(true);
@@ -80,8 +86,14 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
-      <div className="h-full w-full max-w-xl overflow-y-auto bg-background p-4 shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Ticket details">
+    <div className="fixed inset-0 z-40 flex justify-end bg-scrim/30" onClick={onClose}>
+      <div
+        className="slide-in-right h-full w-full max-w-xl overflow-y-auto overscroll-contain bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:p-5"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ticket details"
+      >
         <div className="mb-3 flex items-center justify-between">
           <span className="font-mono text-sm text-muted">{id}</span>
           <Button size="sm" variant="ghost" onClick={onClose} aria-label="Close">
@@ -148,9 +160,9 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
                 </div>
                 <div className="mt-3 grid gap-2">
                   <textarea className={inputCls} rows={2} placeholder="Add a note…" value={note} onChange={(e) => setNote(e.target.value)} />
-                  <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 text-sm">
-                      <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal (hidden from requester)
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="flex min-h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" className="h-5 w-5 accent-[var(--salmon-deep)]" checked={internal} onChange={(e) => setInternal(e.target.checked)} /> Internal (hidden from requester)
                     </label>
                     <Button
                       size="sm"
@@ -190,12 +202,13 @@ function TicketDrawer({ id, user, onClose, onChanged }: { id: string; user: Publ
             {d.transcript.length > 0 && (
               <Card>
                 <h3 className="mb-2 font-medium">Conversation transcript</h3>
-                <div className="max-h-96 space-y-2 overflow-y-auto text-sm">
+                <div className="scrollbar-thin max-h-96 space-y-3 overflow-y-auto overscroll-contain text-sm">
                   {d.transcript.map((m, i) => (
-                    <p key={i} className="whitespace-pre-wrap">
-                      <span className="font-bold">{m.role === "user" ? "User" : m.role === "agent" ? (m.authorName ?? "Agent") : m.role === "system" ? "System" : "AI"}:</span>{" "}
-                      {m.content.length > 600 ? `${m.content.slice(0, 600)}…` : m.content}
-                    </p>
+                    <div key={i} className="break-words">
+                      <p className="text-xs font-bold text-muted">{m.role === "user" ? "User" : m.role === "agent" ? (m.authorName ?? "Agent") : m.role === "system" ? "System" : "AI"}</p>
+                      {/* same markdown renderer as the chat, with citation markers removed (no source panel here) */}
+                      <RichText text={(m.content.length > 600 ? `${m.content.slice(0, 600)}…` : m.content).replace(/\s?\[\d+\]/g, "")} />
+                    </div>
                   ))}
                 </div>
               </Card>
@@ -221,7 +234,7 @@ function NewTicket({ onCreated }: { onCreated: () => void }) {
   return (
     <Card className="w-full">
       <form
-        className="grid gap-3 sm:grid-cols-2"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -334,7 +347,7 @@ function Tickets({ user }: { user: PublicUser }) {
         )}
         <select
           aria-label="Filter by status"
-          className={`${inputCls} w-auto`}
+          className={`${inputCls} h-10 w-full min-[420px]:w-auto`}
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
@@ -350,7 +363,7 @@ function Tickets({ user }: { user: PublicUser }) {
         </select>
         <input
           aria-label="Search tickets"
-          className={`${inputCls} w-full sm:w-64`}
+          className={`${inputCls} h-10 w-full min-[420px]:w-auto min-[420px]:flex-1 sm:w-64 sm:flex-none`}
           placeholder="Search ID or title…"
           value={search}
           onChange={(e) => {
@@ -361,7 +374,7 @@ function Tickets({ user }: { user: PublicUser }) {
       </div>
 
       {error && <ErrorNote error={error} onRetry={load} />}
-      <Card className="p-0">
+      <Card className="overflow-hidden p-0">
         {!data ? (
           <div className="p-4">
             <Spinner />
@@ -371,7 +384,33 @@ function Tickets({ user }: { user: PublicUser }) {
             {status || search ? "Try clearing the filters." : "Tickets you create from chat will show up here."}
           </Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* phones: stacked cards (no sideways scrolling) */}
+          <ul className="divide-y divide-border sm:hidden">
+            {data.items.map((t) => (
+              <li key={t.id}>
+                <button onClick={() => setOpen(t.id)} className="flex w-full flex-col gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-2 active:bg-surface-2">
+                  <span className="flex items-center justify-between gap-2 text-xs text-muted">
+                    <span className="truncate font-mono">
+                      {t.id}
+                      {t.externalKey && ` · ${t.externalKey}`}
+                    </span>
+                    <span className="shrink-0">{timeAgo(t.updatedAt)}</span>
+                  </span>
+                  <span className="line-clamp-2 text-sm font-semibold">{t.title}</span>
+                  <span className="truncate text-xs text-muted">
+                    {t.kind.replace("_", " ")} · {t.category}
+                    {staff && ` · ${t.requester}`}
+                  </span>
+                  <span className="flex flex-wrap gap-1.5">
+                    <Badge tone={PRIORITY_TONE[t.priority]}>{t.priority}</Badge>
+                    <StatusBadge map={TICKET_STATUS} value={t.status} />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-border">
@@ -385,7 +424,14 @@ function Tickets({ user }: { user: PublicUser }) {
               </thead>
               <tbody>
                 {data.items.map((t) => (
-                  <tr key={t.id} onClick={() => setOpen(t.id)} className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-2">
+                  <tr
+                    key={t.id}
+                    tabIndex={0}
+                    aria-label={`Open ticket ${t.id}: ${t.title}`}
+                    onClick={() => setOpen(t.id)}
+                    onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpen(t.id))}
+                    className="cursor-pointer border-b border-border outline-none last:border-0 hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-salmon"
+                  >
                     <td className="px-4 py-2.5 font-mono text-xs">
                       {t.id}
                       {t.externalKey && <span className="block text-faint">{t.externalKey}</span>}
@@ -409,6 +455,7 @@ function Tickets({ user }: { user: PublicUser }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
       {data && data.total > data.pageSize && (

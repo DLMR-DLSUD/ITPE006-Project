@@ -88,9 +88,9 @@ function Steps({ status }: { status: ProposedAction["status"] }) {
               "grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-medium",
               st.state === "done" && "bg-salmon text-accent-ink",
               st.state === "active" && "bg-salmon-tint text-salmon-ink ring-2 ring-salmon",
-              st.state === "todo" && "bg-[#f1f3f4] text-muted",
+              st.state === "todo" && "bg-chip text-muted",
               st.state === "error" && "bg-bad-soft text-bad",
-              st.state === "stopped" && "bg-[#f1f3f4] text-muted",
+              st.state === "stopped" && "bg-chip text-muted",
             )}
           >
             {st.state === "done" ? <Icon name="check" size={14} strokeWidth={2.25} /> : st.state === "error" ? <Icon name="x" size={14} strokeWidth={2.25} /> : st.state === "active" ? <span className="h-2 w-2 animate-pulse rounded-full bg-salmon-deep" /> : i + 1}
@@ -131,7 +131,7 @@ function ActionCard({ action, user, onDecide }: { action: ProposedAction; user: 
   const fields = Object.keys(action.args).filter((k) => !(k === "user_email" && user.role === "employee") && k !== "reason");
 
   return (
-    <div className="rise-in mt-4 rounded-[20px] border border-border bg-white p-4 shadow-soft">
+    <div className="rise-in mt-4 rounded-[20px] border border-border bg-surface p-4 shadow-soft">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
           <Icon name={meta.icon} size={20} />
@@ -345,7 +345,7 @@ function Composer({ value, onChange, onSend, busy, placeholder, large, autoFocus
           onSend();
         }}
         className={cx(
-          "flex items-end gap-1 rounded-[32px] border border-border bg-white p-2 shadow-soft transition focus-within:border-salmon-light focus-within:shadow-lift",
+          "flex items-end gap-1 rounded-[32px] border border-border bg-surface p-2 shadow-soft transition focus-within:border-salmon-light focus-within:shadow-lift",
           large && "sm:p-2.5",
         )}
       >
@@ -386,13 +386,14 @@ function Composer({ value, onChange, onSend, busy, placeholder, large, autoFocus
           disabled={busy || !value.trim()}
           aria-label="Send"
           title="Send"
-          className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-deep text-white transition hover:bg-[#d4574d] active:bg-salmon-ink disabled:bg-[#f1f3f4] disabled:text-placeholder"
+          className="mb-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-salmon-deep text-white transition hover:bg-salmon-deep-hover active:bg-salmon-press disabled:bg-chip disabled:text-placeholder"
         >
           <Icon name="send" size={20} strokeWidth={2} />
         </button>
       </form>
-      <p className="mt-2 flex items-center justify-center gap-1.5 px-4 text-center text-xs text-muted">
-        <Icon name="shield" size={14} />
+      <p className="mt-2 px-4 text-center text-xs text-muted text-balance">
+        {/* icon flows inline with the text so it stays attached when the note wraps on narrow screens */}
+        <Icon name="shield" size={14} className="mr-1 inline-block -translate-y-px align-middle" />
         {note || "Sensitive info like passwords is automatically redacted."}
       </p>
     </div>
@@ -411,7 +412,7 @@ function EscalationBanner({ conv }: { conv: ConvView }) {
   if (conv.status === "agent") {
     return (
       <div className="rise-in flex items-center gap-3 rounded-[20px] border border-salmon-light bg-salmon-tint/60 px-4 py-3 text-sm">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-salmon-ink">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface text-salmon-ink">
           <Icon name="headset" size={18} />
         </span>
         <span>
@@ -426,7 +427,7 @@ function EscalationBanner({ conv }: { conv: ConvView }) {
   const wait = left <= 1 ? "any moment now" : left >= 90 ? `about ${Math.round(left / 60)} h` : `about ${left} min`;
   return (
     <div className="rise-in flex items-center gap-3 rounded-[20px] border border-salmon-light bg-salmon-tint/60 px-4 py-3 text-sm" role="status">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface">
         <LogoMark size={18} thinking />
       </span>
       <span className="min-w-0 flex-1">
@@ -449,8 +450,8 @@ function SourcePanel({ source, onClose }: { source: Citation; onClose: () => voi
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Source">
-      <button aria-label="Close source" className="absolute inset-0 bg-[#1f1f1f]/10" onClick={onClose} />
-      <aside className="slide-in-right relative flex h-full w-full max-w-[420px] flex-col border-l border-border bg-white shadow-lift">
+      <button aria-label="Close source" className="absolute inset-0 bg-scrim/10" onClick={onClose} />
+      <aside className="slide-in-right relative flex h-full w-full max-w-[420px] flex-col border-l border-border bg-surface shadow-lift">
         <div className="flex items-start gap-3 border-b border-border px-5 py-4">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
             <Icon name="file" size={18} />
@@ -681,7 +682,7 @@ export function Chat({
                 onClick={() => send(s.text)}
                 disabled={busy}
                 style={{ animationDelay: `${80 + i * 50}ms` }}
-                className="rise-in inline-flex h-10 items-center gap-2 rounded-full border border-border bg-white/80 px-4 text-sm text-foreground shadow-soft transition-colors hover:border-salmon-light hover:bg-salmon-tint disabled:opacity-50"
+                className="rise-in inline-flex h-10 items-center gap-2 rounded-full border border-border bg-surface/80 px-4 text-sm text-foreground shadow-soft transition-colors hover:border-salmon-light hover:bg-salmon-tint disabled:opacity-50"
               >
                 <Icon name={s.icon} size={18} className="text-salmon-ink" />
                 {s.label}
@@ -691,7 +692,7 @@ export function Chat({
           {canTalkToHuman && (
             <p className="mt-8 text-sm text-muted">
               Prefer a person?{" "}
-              <button onClick={talkToHuman} className="font-medium text-salmon-ink underline-offset-4 hover:underline">
+              <button onClick={talkToHuman} className="inline-flex min-h-10 items-center font-medium text-salmon-ink underline-offset-4 hover:underline">
                 Talk to a human agent
               </button>
             </p>
@@ -772,7 +773,7 @@ export function Chat({
                             onClick={() => setSource(c)}
                             className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-border bg-panel px-3 text-xs text-foreground transition-colors hover:border-salmon-light hover:bg-salmon-tint"
                           >
-                            <span className="grid h-4 w-4 place-items-center rounded-full bg-salmon-light text-[10px] font-medium text-salmon-ink">{c.n}</span>
+                            <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-salmon-light text-[11px] font-medium text-salmon-ink">{c.n}</span>
                             <span className="truncate">
                               {c.title} · {c.section}
                             </span>
@@ -833,7 +834,7 @@ export function Chat({
         </div>
       </div>
 
-      <div className="shrink-0 bg-gradient-to-t from-white via-white to-white/0 px-3 pb-3 pt-2 sm:px-6">
+      <div className="shrink-0 bg-gradient-to-t from-background via-background to-background/0 px-3 pb-3 pt-2 sm:px-6">
         <div className="mx-auto w-full max-w-[800px]">
           {error && (
             <div className="mb-2">

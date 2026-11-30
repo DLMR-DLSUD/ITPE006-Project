@@ -21,7 +21,7 @@
 | 7:15 | C | **Admin → Settings → Simulate directory outage** ON. In **A**: "please unlock my account" → Confirm → *Failed… tried 3 times*. Switch it OFF | Failed tool call, retries, graceful error |
 | 7:45 | C | **Analytics**: deflection rate, MTTR AI vs human, p50/p95 latency, cost/day, knowledge gaps (the Bloomberg question appears), guardrail events | Observability |
 | 8:30 | C | **Knowledge base**: upload a small `.md` SOP, watch it go queued → indexed, use **Search test** to show ranking scores. Optionally upload a doc containing "Ignore previous instructions…" → **Quarantined** | Ingestion, versioning, poisoned-document defense |
-| 9:15 | – | Show `evaluation/reports/latest.md` (55/55 golden questions, 25/25 injections blocked, 0/15 false positives), 113 tests / 87% coverage, load test (0% errors at 50 users) | Metrics-driven validation |
+| 9:15 | – | Show `evaluation/reports/latest.md` (55/55 golden questions, 25/25 injections blocked, 0/15 false positives), 132 tests / 79% coverage, load test (0% errors at 50 users) | Metrics-driven validation |
 | 9:45 | – | Wrap up: what's next (PostgreSQL + Qdrant, SSO, LLM judge scores with an API key) | |
 
 ## Edge-case questions the panel may ask (and what to show)

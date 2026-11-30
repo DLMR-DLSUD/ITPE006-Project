@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { HttpError, parseCookies, requireRole, signJwt, verifyJwt, sessionCookies } from "@/lib/auth";
 import { hashPassword, passwordPolicyError, verifyPassword } from "@/lib/password";
 import { read } from "@/lib/store";
@@ -57,5 +57,39 @@ describe("RBAC", () => {
 
   it("parses cookies", () => {
     expect(parseCookies(reqWith("a=1; b=x%20y"))).toEqual({ a: "1", b: "x y" });
+  });
+});
+
+describe("/metrics access", () => {
+  const byRole = (r: string) => read((db) => Object.values(db.users).find((u) => u.role === r)!);
+  const cookieFor = (r: string) => sessionCookies(byRole(r))[0].split(";")[0];
+  const call = async (headers: Record<string, string> = {}) => {
+    const { GET } = await import("@/app/api/v1/metrics/route");
+    return GET(new Request("http://x/api/v1/metrics", { headers }), undefined);
+  };
+
+  afterEach(() => {
+    delete process.env.METRICS_TOKEN;
+  });
+
+  it("rejects anonymous and non-admin callers", async () => {
+    expect((await call()).status).toBe(401);
+    expect((await call({ cookie: cookieFor("employee") })).status).toBe(403);
+    expect((await call({ cookie: cookieFor("agent") })).status).toBe(403);
+  });
+
+  it("serves admins and scrapers with the bearer token, never a wrong token", async () => {
+    const admin = await call({ cookie: cookieFor("admin") });
+    expect(admin.status).toBe(200);
+    expect(await admin.text()).toContain("aihas_conversations_total");
+
+    process.env.METRICS_TOKEN = "scrape-secret-123";
+    expect((await call({ authorization: "Bearer scrape-secret-123" })).status).toBe(200);
+    expect((await call({ authorization: "Bearer scrape-secret-124" })).status).toBe(401);
+    expect((await call({ authorization: "Bearer short" })).status).toBe(401);
+  });
+
+  it("ignores bearer tokens when METRICS_TOKEN is not configured", async () => {
+    expect((await call({ authorization: "Bearer " })).status).toBe(401);
   });
 });
