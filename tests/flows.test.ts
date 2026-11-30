@@ -153,6 +153,32 @@ describe("LLM path (mocked OpenAI streaming + tool calls)", () => {
     expect(trace.promptTokens).toBe(900);
     expect(trace.costUsd).toBeGreaterThan(0);
   });
+
+  it("ignores an unrelated VPN diagnostics call and answers from the matching guide", async () => {
+    process.env.OPENAI_API_KEY = "test-key";
+    const sse = (chunks: unknown[]) =>
+      new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.endsWith("/embeddings")) {
+          const n = JSON.parse(String(init.body)).input.length;
+          return Response.json({ data: Array.from({ length: n }, (_, i) => ({ index: i, embedding: [1, i % 3, 0.5] })) });
+        }
+        // the model answers with ONLY a VPN tool call and no text (seen live with Gemini)
+        return sse([
+          { choices: [{ delta: { tool_calls: [{ index: 0, function: { name: "run_vpn_diagnostics", arguments: '{"os":"windows","error_code":""}' } }] } }] },
+          { choices: [], usage: { prompt_tokens: 500, completion_tokens: 10 } },
+        ]);
+      }),
+    );
+
+    const r = await chat(user("employee@demo.com"), "Outlook is not syncing");
+    const m = r.done.message!;
+    expect(m.content).not.toMatch(/VPN diagnostic checklist/);
+    expect(m.citations?.[0]?.title).toBe("Email & Outlook Issues SOP");
+    expect(m.meta?.mode).toBe("local");
+  });
 });
 
 describe("webhooks", () => {

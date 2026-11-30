@@ -178,7 +178,9 @@ export async function runTurn(user: User, conversationId: string | null, rawText
         promptTokens = result.promptTokens;
         completionTokens = result.completionTokens;
         reply = result.content;
-        calls = result.toolCalls;
+        // models sometimes reach for VPN diagnostics on unrelated questions (e.g. "Outlook is not
+        // syncing"): keep that tool only when the message is actually about the VPN
+        calls = result.toolCalls.filter((c) => c.name !== "run_vpn_diagnostics" || cls.intent === "vpn_issue" || /\bvpn\b/i.test(pii.text));
       } catch (err) {
         console.warn("[assistant] LLM failed, falling back to local mode:", (err as Error).message);
         mode = "local";
@@ -186,6 +188,11 @@ export async function runTurn(user: User, conversationId: string | null, rawText
       }
     }
 
+    // the model gave nothing usable (no text, no relevant tool): answer from the guides instead
+    if (mode === "llm" && !reply.trim() && !calls.length) {
+      mode = "local";
+      reply = "";
+    }
     if (mode === "local" && !reply) {
       const local = localTurn(user, pii.text, cls, retrieved, confident);
       reply = local.reply;
