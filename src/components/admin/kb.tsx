@@ -146,9 +146,9 @@ export function KnowledgeTab() {
       </PageHeader>
       {error && <ErrorNote error={error} />}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* upload */}
-        <form onSubmit={upload} className="rounded-[20px] border border-border bg-white p-5 shadow-soft">
+        <form onSubmit={upload} className="rounded-[20px] border border-border bg-surface p-5 shadow-soft">
           <h3 className="mb-4 font-medium">Upload documents</h3>
           <div
             role="button"
@@ -166,11 +166,11 @@ export function KnowledgeTab() {
               pick(e.dataTransfer.files?.[0]);
             }}
             className={cx(
-              "flex cursor-pointer flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-6 py-8 text-center transition-colors",
+              "flex cursor-pointer flex-col items-center justify-center rounded-[20px] border-2 border-dashed px-4 py-6 text-center transition-colors sm:px-6 sm:py-8",
               dragging ? "border-salmon-deep bg-salmon-tint" : "border-salmon/60 bg-panel hover:bg-salmon-tint/50",
             )}
           >
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-white text-salmon-ink shadow-soft">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface text-salmon-ink shadow-soft">
               <Icon name="upload" size={22} />
             </span>
             <p className="mt-3 text-sm">
@@ -185,11 +185,11 @@ export function KnowledgeTab() {
               <Icon name="file" size={18} className="text-salmon-ink" />
               <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
               <span className="text-xs text-muted">{fmtSize(file.size)}</span>
-              <IconButton icon="x" label="Remove file" size={30} iconSize={16} onClick={() => setFile(null)} />
+              <IconButton icon="x" label="Remove file" size={36} iconSize={16} onClick={() => setFile(null)} />
             </div>
           )}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Title (optional)">
               <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Defaults to the file name" />
             </Field>
@@ -207,10 +207,10 @@ export function KnowledgeTab() {
         </form>
 
         {/* test retrieval */}
-        <section className="flex flex-col rounded-[20px] border border-border bg-white p-5 shadow-soft">
+        <section className="flex flex-col rounded-[20px] border border-border bg-surface p-5 shadow-soft">
           <h3 className="font-medium">Test retrieval</h3>
           <p className="mb-4 text-xs text-muted">Preview which chunks the AI would retrieve for a query.</p>
-          <form onSubmit={runSearch} className="flex items-center gap-1 rounded-full border border-border bg-white p-1 pl-4 focus-within:border-salmon focus-within:ring-4 focus-within:ring-salmon-tint">
+          <form onSubmit={runSearch} className="flex items-center gap-1 rounded-full border border-border bg-surface p-1 pl-4 focus-within:border-salmon focus-within:ring-4 focus-within:ring-salmon-tint">
             <Icon name="search" size={18} className="text-placeholder" />
             <input className="h-9 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none" placeholder="e.g. vpn error 809" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Test query" />
             <Button variant="primary" size="sm" type="submit" disabled={searching || !query.trim()}>
@@ -257,7 +257,7 @@ export function KnowledgeTab() {
       </div>
 
       {/* documents */}
-      <section className="rounded-[20px] border border-border bg-white shadow-soft">
+      <section className="rounded-[20px] border border-border bg-surface shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-5">
           <h3 className="font-medium">
             Documents <span className="font-normal text-muted">({docs?.length ?? 0})</span>
@@ -279,7 +279,36 @@ export function KnowledgeTab() {
         ) : docs.length === 0 ? (
           <Empty title="No documents yet">Upload an SOP to get started.</Empty>
         ) : (
-          <div className="scrollbar-thin overflow-x-auto px-3 pb-3 pt-2">
+          <>
+          {/* phones & small tablets: one card per document */}
+          <ul className="mt-2 divide-y divide-border md:hidden">
+            {docs.map((d) => (
+              <li key={d.id} className="flex items-start gap-3 px-4 py-3.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-salmon-tint text-salmon-ink">
+                  <Icon name="file" size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{d.title}</p>
+                  <p className="truncate text-xs text-muted">
+                    {d.file} · v{d.version} · {d.chunkCount} chunks · {timeAgo(d.updatedAt)}
+                  </p>
+                  {d.error && <p className="text-xs text-bad">{d.error}</p>}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Badge tone={STATUS[d.status][1]} dot>
+                      {STATUS[d.status][0]}
+                    </Badge>
+                    <span className="rounded-full bg-panel px-2.5 py-1 text-xs capitalize text-muted">{d.category}</span>
+                  </div>
+                </div>
+                <div className="-mr-1 flex shrink-0 flex-col items-center sm:flex-row">
+                  <IconButton icon="layers" label="View chunks" disabled={d.status !== "indexed"} onClick={() => showChunks(d)} />
+                  <IconButton icon="refresh" label="Re-index" disabled={busy} onClick={() => act(d.id, "POST")} />
+                  <IconButton icon="trash" label="Delete" disabled={busy} onClick={() => act(d.id, "DELETE")} className="hover:!bg-bad-soft hover:!text-bad" />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="scrollbar-thin hidden overflow-x-auto px-3 pb-3 pt-2 md:block">
             <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-border">
@@ -332,13 +361,14 @@ export function KnowledgeTab() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
 
       {chunks && (
         <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Document chunks">
-          <button aria-label="Close" className="absolute inset-0 bg-[#1f1f1f]/15" onClick={() => setChunks(null)} />
-          <div className="slide-in-right scrollbar-thin relative h-full w-full max-w-xl overflow-y-auto border-l border-border bg-white p-5 shadow-lift">
+          <button aria-label="Close" className="absolute inset-0 bg-scrim/15" onClick={() => setChunks(null)} />
+          <div className="slide-in-right scrollbar-thin relative h-full w-full max-w-xl overflow-y-auto overscroll-contain border-l border-border bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-2">
               <div>
                 <p className="text-xs text-muted">{chunks.items.length} chunks</p>

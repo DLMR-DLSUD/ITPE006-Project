@@ -58,7 +58,7 @@ export function Legend({ series }: { series: { name: string; color: string }[] }
 function DataTable({ x, series, format = String }: { x: string[]; series: Series[]; format?: (v: number) => string }) {
   return (
     <details className="mt-3 text-xs">
-      <summary className="cursor-pointer text-muted hover:text-foreground">View as table</summary>
+      <summary className="inline-flex min-h-8 cursor-pointer items-center text-muted hover:text-foreground">View as table</summary>
       <div className="scrollbar-thin mt-2 max-h-56 overflow-auto">
         <table className="w-full text-left">
           <thead className="text-muted">
@@ -132,7 +132,7 @@ export function LineChart({ x, series, height = 220, label }: { x: string[]; ser
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={padL + iw} y1={py(t)} y2={py(t)} stroke="var(--grid)" strokeWidth={1} />
-                <text x={padL - 8} y={py(t)} dy="0.32em" textAnchor="end" className="tabular fill-[var(--faint)] text-[10px]">
+                <text x={padL - 8} y={py(t)} dy="0.32em" textAnchor="end" className="tabular fill-[var(--faint)] text-[11px]">
                   {t}
                 </text>
               </g>
@@ -140,7 +140,7 @@ export function LineChart({ x, series, height = 220, label }: { x: string[]; ser
             {[0, Math.floor((n - 1) / 2), n - 1]
               .filter((v, i, a) => a.indexOf(v) === i)
               .map((i) => (
-                <text key={i} x={px(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} className="fill-[var(--faint)] text-[10px]">
+                <text key={i} x={px(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} className="fill-[var(--faint)] text-[11px]">
                   {shortDay(x[i])}
                 </text>
               ))}
@@ -157,7 +157,7 @@ export function LineChart({ x, series, height = 220, label }: { x: string[]; ser
               />
             ))}
             {hover !== null &&
-              series.map((s) => <circle key={s.name} cx={px(hover)} cy={py(s.values[hover] ?? 0)} r={4.5} fill={s.color} stroke="#fff" strokeWidth={2} />)}
+              series.map((s) => <circle key={s.name} cx={px(hover)} cy={py(s.values[hover] ?? 0)} r={4.5} fill={s.color} stroke="var(--surface)" strokeWidth={2} />)}
             {ends.map((e) => (
               <g key={e.name}>
                 <circle cx={padL + iw + 8} cy={e.y} r={3} fill={e.color} />
@@ -171,7 +171,7 @@ export function LineChart({ x, series, height = 220, label }: { x: string[]; ser
         )}
         {hover !== null && (
           <div
-            className="pointer-events-none absolute top-0 z-10 min-w-36 rounded-xl border border-border bg-white px-3 py-2 text-xs shadow-lift"
+            className="pointer-events-none absolute top-0 z-10 min-w-36 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-lift"
             style={{ left: flip ? tipLeft - 12 : tipLeft + 12, transform: flip ? "translateX(-100%)" : undefined }}
           >
             <p className="mb-1 text-muted">{shortDay(x[hover])}</p>
@@ -225,7 +225,7 @@ export function StackedBars({ x, series, height = 200, label }: { x: string[]; s
               );
             })}
             {hover === i && (
-              <div className={cx("pointer-events-none absolute bottom-full z-10 mb-2 min-w-32 rounded-xl border border-border bg-white px-3 py-2 text-xs shadow-lift", i > x.length / 2 ? "right-0" : "left-0")}>
+              <div className={cx("pointer-events-none absolute bottom-full z-10 mb-2 min-w-32 rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-lift", i > x.length / 2 ? "right-0" : "left-0")}>
                 <p className="mb-1 text-muted">{shortDay(d)}</p>
                 {[...series].reverse().map((s) => (
                   <p key={s.name} className="flex items-center justify-between gap-4">
@@ -241,7 +241,7 @@ export function StackedBars({ x, series, height = 200, label }: { x: string[]; s
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[10px] text-faint">
+      <div className="mt-1.5 flex justify-between text-[11px] text-faint">
         <span>{shortDay(x[0])}</span>
         <span>{shortDay(x.at(-1) ?? "")}</span>
       </div>
@@ -271,7 +271,7 @@ export function BarChart({ data, format = (v) => String(v), height = 160, label 
           >
             <div className="w-full rounded-t-[4px] transition-opacity" style={{ height: `${(d.y / max) * 100}%`, minHeight: d.y ? 3 : 0, background: "var(--series-1)", opacity: hover === null || hover === i ? 1 : 0.45 }} />
             {hover === i && (
-              <div className={cx("pointer-events-none absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-xl border border-border bg-white px-3 py-2 text-xs shadow-lift", i > data.length / 2 ? "right-0" : "left-0")}>
+              <div className={cx("pointer-events-none absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-lift", i > data.length / 2 ? "right-0" : "left-0")}>
                 <span className="block text-muted">{shortDay(d.x)}</span>
                 <span className="tabular font-medium">{format(d.y)}</span>
               </div>
@@ -279,7 +279,7 @@ export function BarChart({ data, format = (v) => String(v), height = 160, label 
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex justify-between text-[10px] text-faint">
+      <div className="mt-1.5 flex justify-between text-[11px] text-faint">
         <span>{shortDay(data[0]?.x ?? "")}</span>
         <span>{shortDay(data.at(-1)?.x ?? "")}</span>
       </div>
@@ -336,7 +336,7 @@ export function Gauge({ value, label, sub }: { value: number | null; label: stri
 /** KPI card: salmon icon chip, large value, quiet sub-line. */
 export function Kpi({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: string; icon: IconName }) {
   return (
-    <div className="rounded-[20px] border border-border bg-white p-5 shadow-soft">
+    <div className="rounded-[20px] border border-border bg-surface p-5 shadow-soft">
       <div className="flex items-center gap-2.5">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-salmon-tint text-salmon-ink">
           <Icon name={icon} size={17} />
@@ -362,7 +362,7 @@ export function Tile({ label, value, sub }: { label: string; value: string; sub?
 
 export function ChartCard({ title, subtitle, action, children, className }: { title: string; subtitle?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-[20px] border border-border bg-white p-5 shadow-soft", className)}>
+    <section className={cx("rounded-[20px] border border-border bg-surface p-5 shadow-soft", className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-medium">{title}</h3>

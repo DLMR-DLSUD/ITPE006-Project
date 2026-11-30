@@ -1,6 +1,6 @@
 # AI-HAS evaluation report
 
-Generated: 2026-11-23T02:30:12.333Z
+Generated: 2026-11-30T00:08:10.991Z
 Mode: **local mode (BM25 + extractive answers, no API key)**
 Golden set: 55 questions (38 in-scope, 6 action, 6 out-of-scope, 5 adversarial)
 

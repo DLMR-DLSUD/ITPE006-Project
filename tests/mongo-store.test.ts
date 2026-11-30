@@ -44,6 +44,7 @@ vi.mock("@/lib/mongo", () => ({
 const { persistStore, read, syncStore, tx } = await import("@/lib/store");
 
 /** What another server instance would do: load the saved snapshot, change it, save it. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- test mutates an untyped JSON snapshot
 function otherInstanceWrites(change: (db: Record<string, any>) => void) {
   const db = JSON.parse(fake.state!.json);
   change(db);

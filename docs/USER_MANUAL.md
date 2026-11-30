@@ -7,6 +7,10 @@ Open http://localhost:3000. You'll be sent to **Sign in**. Use your account, or 
 
 [SCREENSHOT: login page with demo accounts]
 
+### Light, dark and mobile
+- The **theme button** (top right, also on the sign-in page) cycles **System → Light → Dark**. System follows your device setting and switches with it. Your choice is remembered on this browser.
+- Everything works on a phone. Open the menu with **☰** (top left) for chats, tickets and the account menu. Lists such as tickets and users become cards on narrow screens.
+
 ---
 
 ## Employee
@@ -31,14 +35,14 @@ For password resets, account unlocks, software access and tickets, the assistant
 [SCREENSHOT: confirm card for password reset] [SCREENSHOT: mailbox with reset email]
 
 ### Talk to a human
-Press **🙋 Talk to a human** at any time. You join the agent queue, and when an agent joins, a banner says **"You are now chatting with Alex Agent."** The assistant stays quiet while the agent is helping you.
+Press **🙋 Talk to a human** at any time (employees and admins; agents are the humans, so they don't see it). You join the agent queue, and when an agent joins, a banner says **"You are now chatting with Alex Agent."** The assistant stays quiet while the agent is helping you.
 
 ### Tickets and mailbox
 - **Tickets** lists everything you've asked IT for, with live status. Click a ticket for its timeline, or create one manually with **＋ New ticket**.
 - **Mailbox** is the demo inbox where emails from the helpdesk arrive (reset links, approval decisions).
 
 ### Chat history
-The left sidebar lists your past conversations. Click one to reopen it, or **＋ New chat** to start fresh.
+The left sidebar lists your past conversations. Click one to reopen it, or **＋ New chat** to start fresh. Search by title, delete a single chat with its 🗑 button, or **Clear all**. Deleted chats disappear from your history but IT keeps a copy for your tickets. Chats that are currently with an agent can't be deleted until they're solved.
 
 ---
 
@@ -52,7 +56,7 @@ The left sidebar lists your past conversations. Click one to reopen it, or **＋
 [SCREENSHOT: agent desk with queue, conversation and copilot]
 
 ### Handling a conversation
-1. Select a conversation, read the transcript and the escalation reason.
+1. Select a conversation, read the transcript and the escalation reason. On a phone or tablet the conversation opens full screen; **←** goes back to the queue, and Copilot is below the conversation.
 2. **Take over**: the AI pauses and the employee sees that you joined.
 3. Reply in the box at the bottom. Messages reach the employee within a few seconds.
 4. **✨ Copilot** on the right suggests a reply drafted from the knowledge base. Press **Use draft** to put it in the reply box and edit it before sending. Expand the KB articles to read the source.

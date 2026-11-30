@@ -20,7 +20,7 @@ export function RichText({ text, onCite }: { text: string; onCite?: (n: number) 
           <button
             key={k}
             onClick={() => onCite?.(Number(m[1]))}
-            className="mx-0.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-peach px-1 align-text-top text-[11px] font-bold text-user-ink hover:underline"
+            className="relative mx-0.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-peach px-1 align-text-top text-[11px] font-bold text-user-ink before:absolute before:-inset-2.5 hover:underline"
             aria-label={`Show source ${m[1]}`}
           >
             {m[1]}

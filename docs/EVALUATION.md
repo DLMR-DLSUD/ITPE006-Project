@@ -54,7 +54,7 @@ Faithfulness and relevancy are **n/a in local mode**: answers are quoted verbati
 | PII samples fully redacted | 10/10 (100%) |
 
 ### Tests and coverage
-- **118 tests pass** (7 files), including mocked Gemini request/stream tests.
+- **132 tests pass** (8 files), including mocked Gemini request/stream tests.
 - Coverage of `src/lib`: **87.5% statements, 77% branches, 89% functions**. CI fails below 70%.
 
 ### Load test (dev server, laptop, 50 users × 60 s, store already holding ~800 conversations)

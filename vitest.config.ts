@@ -10,6 +10,6 @@ export default defineConfig({
     // isolated data dir so tests never touch data/store.json
     env: { AIHAS_DATA_DIR: path.join(os.tmpdir(), `aihas-test-${process.pid}`), OPENAI_API_KEY: "" },
     fileParallelism: false,
-    coverage: { provider: "v8", all: false, include: ["src/lib/**/*.ts"], exclude: ["src/lib/types.ts"], reporter: ["text-summary", "html"], thresholds: { statements: 70, functions: 70 } },
+    coverage: { provider: "v8", include: ["src/lib/**/*.ts"], exclude: ["src/lib/types.ts"], reporter: ["text-summary", "html"], thresholds: { statements: 70, functions: 70 } },
   },
 });

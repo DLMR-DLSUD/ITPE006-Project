@@ -53,6 +53,8 @@ export function SettingsTab() {
     try {
       const r = await api<{ generated?: number }>("/api/v1/admin/demo", { method: "POST", json: { op, count: 80 } });
       setSaved(op === "reset" ? "Demo data reset ✓" : `Generated ${r.generated} synthetic conversations ✓`);
+      // full reload on purpose: the reset deleted this session, so drop all client state
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       if (op === "reset") window.location.href = "/login";
     } catch (e) {
       setError((e as Error).message);
@@ -71,7 +73,7 @@ export function SettingsTab() {
         </span>
         <span className="text-xs text-muted">{hint}</span>
       </span>
-      <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--coral)]" checked={s[k]} onChange={(e) => save({ [k]: e.target.checked })} />
+      <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--coral)]" checked={s[k]} onChange={(e) => save({ [k]: e.target.checked })} />
     </label>
   );
 
@@ -79,7 +81,7 @@ export function SettingsTab() {
     <div className="space-y-4">
       {error && <ErrorNote error={error} />}
       {saved && <p className="text-sm font-semibold text-good">{saved}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="space-y-3">
           <h3 className="font-medium">Retrieval &amp; grounding</h3>
           <div className="text-sm">
@@ -98,7 +100,7 @@ export function SettingsTab() {
               onMouseUp={() => save({ confidenceThreshold: s.confidenceThreshold })}
               onKeyUp={() => save({ confidenceThreshold: s.confidenceThreshold })}
               onTouchEnd={() => save({ confidenceThreshold: s.confidenceThreshold })}
-              className="accent-[var(--coral)]"
+              className="h-8 w-full accent-[var(--coral)]"
             />
           </Field>
           <Field label="Top-k chunks">

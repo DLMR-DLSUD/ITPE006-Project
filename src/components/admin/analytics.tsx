@@ -83,7 +83,7 @@ export function AnalyticsTab() {
                 key={d}
                 onClick={() => choose(d)}
                 aria-pressed={preset === d}
-                className={cx("h-8 rounded-full px-3.5 text-sm transition-colors", preset === d ? "bg-white font-medium text-salmon-ink shadow-soft" : "text-muted hover:text-foreground")}
+                className={cx("h-8 rounded-full px-3.5 text-sm transition-colors", preset === d ? "bg-surface font-medium text-salmon-ink shadow-soft" : "text-muted hover:text-foreground")}
               >
                 {d}d
               </button>
@@ -91,7 +91,7 @@ export function AnalyticsTab() {
             <button
               onClick={() => setPreset("custom")}
               aria-pressed={preset === "custom"}
-              className={cx("inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", preset === "custom" ? "bg-white font-medium text-salmon-ink shadow-soft" : "text-muted hover:text-foreground")}
+              className={cx("inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors", preset === "custom" ? "bg-surface font-medium text-salmon-ink shadow-soft" : "text-muted hover:text-foreground")}
             >
               <Icon name="calendar" size={15} /> Custom
             </button>
@@ -126,7 +126,7 @@ export function AnalyticsTab() {
             <span className="text-xs text-muted">Refreshes every 10 s</span>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ChartCard title="Ticket volume over time" subtitle="Conversations started and tickets created per day" action={<Legend series={[{ name: "Conversations", color: S1 }, { name: "Tickets", color: S2 }]} />}>
               <LineChart
                 label="Ticket volume over time"
@@ -149,7 +149,7 @@ export function AnalyticsTab() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <ChartCard title="Top intents" subtitle="Classified intent per assistant turn" className="lg:col-span-2">
               <BarList rows={data.intents} limit={8} empty="No turns in this range." />
             </ChartCard>
@@ -204,7 +204,7 @@ export function AnalyticsTab() {
             <Tile label="Human-resolved" value={String(data.kpis.humanResolved)} sub="conversations" />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ChartCard title="Tickets by category">
               <BarList rows={data.ticketsByCategory} />
             </ChartCard>
@@ -219,7 +219,7 @@ export function AnalyticsTab() {
             </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <ChartCard title="Knowledge gaps" subtitle="Low-confidence or unanswered questions. Consider writing an SOP.">
               {data.knowledgeGaps.length === 0 ? (
                 <p className="text-sm text-muted">No gaps detected.</p>

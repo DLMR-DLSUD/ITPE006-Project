@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/api";
 import { useSession } from "@/components/session";
+import { ThemeToggle } from "@/components/theme";
 import { cx, Icon, LogoMark, type IconName } from "@/components/ui";
 import type { PublicUser } from "@/lib/types";
 
@@ -16,7 +17,7 @@ const DEMO: { email: string; label: string; icon: IconName }[] = [
 type OtpSent = { sentTo: string; devCode?: string; resendAt: number };
 
 const pillInput =
-  "h-11 w-full rounded-full border border-border-strong bg-white px-5 text-[15px] text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
+  "h-11 w-full rounded-full border border-border-strong bg-surface px-5 text-[15px] text-foreground outline-none transition focus:border-salmon focus:ring-4 focus:ring-salmon-tint";
 
 function LoginForm() {
   const router = useRouter();
@@ -96,8 +97,9 @@ function LoginForm() {
   return (
     <main className="relative grid min-h-dvh w-full place-items-center overflow-hidden px-4 py-12">
       <div aria-hidden className="ai-glow pointer-events-none absolute inset-0" />
+      <ThemeToggle className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10" />
 
-      <section className="rise-in relative w-full max-w-[400px] rounded-[24px] border border-border bg-white px-6 py-7 shadow-lift sm:px-8">
+      <section className="rise-in relative w-full max-w-[400px] rounded-[24px] border border-border bg-surface px-6 py-7 shadow-lift sm:px-8">
         <div className="mb-5 flex flex-col items-center text-center">
           <LogoMark size={36} />
           <h1 className="mt-3 text-[24px] font-normal tracking-tight">{mode === "login" ? "Sign in to AI-HAS IT" : "Create your account"}</h1>
@@ -108,7 +110,7 @@ function LoginForm() {
             <button
               type="button"
               onClick={() => setInfo("Single sign-on isn't configured for this workspace yet. Sign in with your work email below.")}
-              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-border-strong bg-white text-[15px] font-medium transition-colors hover:bg-panel"
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-full border border-border-strong bg-surface text-[15px] font-medium transition-colors hover:bg-panel"
             >
               <Icon name="building" size={19} className="text-salmon-ink" />
               Continue with company account
@@ -209,7 +211,7 @@ function LoginForm() {
           <button
             disabled={busy}
             type="submit"
-            className="mt-1 h-11 rounded-full bg-salmon text-[15px] font-medium text-accent-ink shadow-soft transition-colors hover:bg-[#f7705f] active:bg-salmon-deep disabled:opacity-50"
+            className="mt-1 h-11 rounded-full bg-salmon text-[15px] font-medium text-accent-ink shadow-soft transition-colors hover:bg-salmon-hover active:bg-salmon-deep disabled:opacity-50"
           >
             {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Continue"}
           </button>
@@ -219,7 +221,7 @@ function LoginForm() {
 
         <button
           type="button"
-          className="mt-3 w-full text-center text-sm font-medium text-salmon-ink underline-offset-4 hover:underline"
+          className="mt-2 min-h-10 w-full text-center text-sm font-medium text-salmon-ink underline-offset-4 hover:underline"
           onClick={() => {
             setMode(mode === "login" ? "register" : "login");
             backToDetails();

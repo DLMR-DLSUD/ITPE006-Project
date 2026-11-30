@@ -68,8 +68,8 @@ export function WebhooksTab() {
           </Field>
           <div className="flex flex-wrap gap-3 text-sm">
             {(data?.events ?? []).map((ev) => (
-              <label key={ev} className="flex items-center gap-1.5">
-                <input type="checkbox" checked={events.includes(ev)} onChange={(e) => setEvents(e.target.checked ? [...events, ev] : events.filter((x) => x !== ev))} />
+              <label key={ev} className="flex min-h-10 items-center gap-2">
+                <input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--salmon-deep)]" checked={events.includes(ev)} onChange={(e) => setEvents(e.target.checked ? [...events, ev] : events.filter((x) => x !== ev))} />
                 <code className="font-mono text-xs">{ev}</code>
               </label>
             ))}

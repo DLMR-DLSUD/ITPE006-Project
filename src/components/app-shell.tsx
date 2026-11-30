@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { useSession } from "./session";
+import { ThemeToggle } from "./theme";
 import { cx, Icon, IconButton, LogoMark, useConfirm, Wordmark, type IconName } from "./ui";
 import type { Conversation, PublicUser, UserRole } from "@/lib/types";
 
@@ -206,7 +207,7 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
           title={expanded ? undefined : "New chat"}
           aria-label="New chat"
           className={cx(
-            "flex h-10 items-center gap-3 rounded-full bg-white text-sm text-foreground shadow-soft transition-colors hover:bg-salmon-tint",
+            "flex h-10 items-center gap-3 rounded-full bg-surface text-sm text-foreground shadow-soft transition-colors hover:bg-salmon-tint",
             expanded ? "w-fit px-4 pr-5" : "w-10 justify-center",
           )}
         >
@@ -244,13 +245,13 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search chats"
-              className="h-9 w-full rounded-full border border-border bg-white pl-9 pr-3 text-sm outline-none focus:border-salmon focus:ring-4 focus:ring-salmon-tint"
+              className="h-9 w-full rounded-full border border-border bg-surface pl-9 pr-3 text-sm outline-none focus:border-salmon focus:ring-4 focus:ring-salmon-tint"
             />
           </label>
           <div className="flex items-center justify-between px-3 pb-1 pt-2">
             <p className="text-xs font-medium text-muted">{query ? `Results (${filtered.length})` : "Recent"}</p>
             {!query && list.length > 0 && (
-              <button onClick={clearHistory} className="text-xs font-medium text-muted underline-offset-4 hover:text-salmon-ink hover:underline">
+              <button onClick={clearHistory} className="-mr-2 h-8 rounded-full px-2 text-xs font-medium text-muted underline-offset-4 hover:text-salmon-ink hover:underline">
                 Clear all
               </button>
             )}
@@ -286,7 +287,7 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
                       onClick={() => deleteChat(c)}
                       aria-label={`Delete chat: ${c.title}`}
                       title="Delete chat"
-                      className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-white hover:text-salmon-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                      className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted opacity-0 transition-opacity hover:bg-surface hover:text-salmon-ink focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                     >
                       <Icon name="trash" size={15} />
                     </button>
@@ -325,7 +326,7 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
           )}
         </button>
         {menu && (
-          <div className={cx("rise-in absolute bottom-14 z-50 w-60 rounded-2xl border border-border bg-white p-2 shadow-lift", expanded ? "left-0" : "left-1")}>
+          <div className={cx("rise-in absolute bottom-14 z-50 w-60 rounded-2xl border border-border bg-surface p-2 shadow-lift", expanded ? "left-0" : "left-1")}>
             <div className="px-3 py-2">
               <p className="truncate text-sm font-medium">{user.name}</p>
               <p className="truncate text-xs text-muted">{user.email}</p>
@@ -382,7 +383,7 @@ function Bell() {
   return (
     <Link href="/mailbox" aria-label={unread ? "Notifications (new)" : "Notifications"} title="Notifications" className="relative grid h-10 w-10 place-items-center rounded-full text-muted transition-colors hover:bg-panel hover:text-foreground">
       <Icon name="bell" size={20} />
-      {unread && <span aria-hidden className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-salmon-deep ring-2 ring-white" />}
+      {unread && <span aria-hidden className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-salmon-deep ring-2 ring-background" />}
     </Link>
   );
 }
@@ -427,7 +428,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button aria-label="Close menu" className="absolute inset-0 bg-[#1f1f1f]/25" onClick={() => setDrawer(false)} />
+          <button aria-label="Close menu" className="absolute inset-0 bg-scrim/25" onClick={() => setDrawer(false)} />
           <div className="relative h-full w-fit">
             <SuspendedRail user={user} expanded onToggle={() => setDrawer(false)} onNavigate={() => setDrawer(false)} mobile />
           </div>
@@ -435,18 +436,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-2 bg-white/90 px-2 backdrop-blur sm:px-4">
+        <header className="flex h-14 shrink-0 items-center gap-2 bg-background/90 px-2 backdrop-blur sm:px-4">
           <div className="md:hidden">
             <IconButton icon="menu" label="Open menu" onClick={() => setDrawer(true)} />
           </div>
-          <Link href="/" className={cx("flex items-center", expanded && "md:hidden")}>
+          <Link href="/" className={cx("flex h-10 min-w-0 items-center", expanded && "md:hidden")}>
             <Wordmark size={20} />
           </Link>
           <div className="ml-auto flex items-center gap-1">
-            <span className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-full border border-salmon-light bg-salmon-tint/60 px-3 text-xs font-medium text-salmon-ink">
+            <span className="mr-1 hidden h-7 items-center gap-1.5 rounded-full border border-salmon-light bg-salmon-tint/60 px-3 text-xs font-medium text-salmon-ink min-[360px]:inline-flex">
               <LogoMark size={12} />
               {ROLE_LABEL[user.role]}
             </span>
+            <ThemeToggle />
             <Bell />
           </div>
         </header>

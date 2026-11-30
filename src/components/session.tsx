@@ -38,6 +38,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" });
     setUser(null);
+    // full reload on purpose: clears every cached page/state from the signed-out user
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = "/login";
   }, []);
 
