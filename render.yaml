@@ -33,6 +33,19 @@ services:
         generateValue: true # Render creates a random secret once and keeps it
       - key: APP_URL
         sync: false # e.g. https://itpe006-project.onrender.com
+      # Email via Brevo SMTP (sign-up verification codes). The free plan blocks ports 587/465, so use 2525.
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: "2525"
+      - key: SMTP_SECURE
+        value: "false"
+      - key: SMTP_USER
+        sync: false # Brevo SMTP login, e.g. xxxx@smtp-brevo.com
+      - key: SMTP_PASS
+        sync: false # Brevo SMTP key (xsmtpsib-...)
+      - key: SMTP_FROM
+        sync: false # e.g. AI-HAS IT <verified-sender@gmail.com>, must be a verified Brevo sender
       # with the disk enabled, also set:
       # - key: AIHAS_DATA_DIR
       #   value: /var/data
