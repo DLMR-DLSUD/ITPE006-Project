@@ -1,4 +1,4 @@
-import { createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createTransport, type Transporter } from "nodemailer";
 import type { DB } from "./store";
 import { newId, now, read, tx } from "./store";
@@ -11,9 +11,25 @@ import type { Ticket, WebhookEvent } from "./types";
 
 export class TransientError extends Error {}
 
+/** Public base URL of this app, for links in emails. Render and Vercel set their own variables. */
+export function appUrl(): string {
+  const url =
+    process.env.APP_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") ||
+    "http://localhost:3000";
+  return url.replace(/\/+$/, "");
+}
+
+export const RESET_TTL_MS = 15 * 60_000;
+export const hashResetToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
 // ---------- Directory (mock Active Directory / LDAP) ----------
 export const directory = {
-  /** Generates a one-time reset link; marks the account to change password at next sign-in. */
+  /**
+   * Issues a one-time reset link (replacing any earlier one) and marks the account to change
+   * its password. Only the token's hash is stored; the link is used at /reset-password.
+   */
   resetPassword(email: string): { resetUrl: string; expiresAt: string } {
     return tx((db) => {
       if (db.settings.simulateDirectoryOutage) throw new TransientError("Directory service unavailable (simulated outage)");
@@ -22,12 +38,11 @@ export const directory = {
       acct.mustChangePassword = true;
       acct.locked = false;
       acct.failedAttempts = 0;
-      acct.passwordChangedAt = now();
-      const token = randomBytes(18).toString("base64url");
-      return {
-        resetUrl: `https://passwordreset.example.internal/r/${token}`,
-        expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
-      };
+      const token = randomBytes(24).toString("base64url");
+      const expiresAt = new Date(Date.now() + RESET_TTL_MS).toISOString();
+      acct.resetTokenHash = hashResetToken(token);
+      acct.resetExpiresAt = expiresAt;
+      return { resetUrl: `${appUrl()}/reset-password?token=${token}`, expiresAt };
     });
   },
   unlock(email: string): { wasLocked: boolean } {
@@ -58,14 +73,23 @@ export const mailer = {
   send(db: DB, to: string, subject: string, body: string) {
     db.mail.push({ id: newId(), ts: now(), to: to.toLowerCase(), subject, body });
   },
+  /** Whether deliver() would really send to this address. */
+  delivers(to: string): boolean {
+    // the seeded demo accounts use demo.com, a real domain we don't own: never email it
+    return mailer.mode() === "smtp" && !to.toLowerCase().endsWith("@demo.com");
+  },
   /** Also sends the email to the real inbox when SMTP is configured. No-op in mock mode. */
   async deliver(to: string, subject: string, body: string): Promise<void> {
-    if (mailer.mode() === "mock") return;
+    if (!mailer.delivers(to)) return;
     smtpTransport ??= createTransport({
       host: process.env.SMTP_HOST,
       port: Number(process.env.SMTP_PORT ?? 587),
       secure: process.env.SMTP_SECURE === "true", // true for port 465
       auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS ?? "" } : undefined,
+      // fail fast instead of hanging a request when the port is blocked
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
     await smtpTransport.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text: body });
   },

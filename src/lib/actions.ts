@@ -366,7 +366,7 @@ async function execute(user: User, action: ProposedAction, events: (() => void)[
       if (!directory.status(a.user_email)) throw new HttpError(404, "not_found", `No directory account found for ${a.user_email}.`);
       const isReset = action.type === "reset_password";
       const r = await withRetry(() => (isReset ? directory.resetPassword(a.user_email) : directory.unlock(a.user_email)));
-      const ticketId = tx((db) => {
+      const { ticketId, email } = tx((db) => {
         const t = createTicket(db, {
           userId: owner.id,
           conversationId: action.conversationId,
@@ -379,25 +379,36 @@ async function execute(user: User, action: ProposedAction, events: (() => void)[
           actor: user.email,
         });
         db.actions[action.id].ticketId = t.id;
-        if (isReset) {
-          const rr = r.value as { resetUrl: string; expiresAt: string };
-          mailer.send(
-            db,
-            a.user_email,
-            "Your password reset link",
-            `Hi,\n\nA password reset was requested for your network account through the IT helpdesk assistant (${t.id}).\n\nReset your password here: ${rr.resetUrl}\nThis link expires at ${new Date(rr.expiresAt).toLocaleTimeString()}.\n\nIf you did not request this, report it as a security incident.\n\nIT Service Desk`,
-          );
-        } else {
-          mailer.send(db, a.user_email, "Your account was unlocked", `Your network account was unlocked via the IT helpdesk assistant (${t.id}). If this wasn't you, report a security incident.`);
-        }
+        const email = isReset
+          ? {
+              subject: "Your password reset link",
+              body: `Hi,\n\nA password reset was requested for your account through the IT helpdesk assistant (${t.id}).\n\nReset your password here:\n${(r.value as { resetUrl: string }).resetUrl}\n\nThe link works once and expires in 15 minutes.\n\nIf you did not request this, report it as a security incident.\n\nIT Service Desk`,
+            }
+          : {
+              subject: "Your account was unlocked",
+              body: `Your network account was unlocked via the IT helpdesk assistant (${t.id}). If this wasn't you, report a security incident.`,
+            };
+        mailer.send(db, a.user_email, email.subject, email.body);
         markResolvedByAI(db, action.conversationId);
-        return t.id;
+        return { ticketId: t.id, email };
       });
       events.push(() => emit("ticket.created", { ticketId, kind: action.type, status: "resolved" }));
+
+      // real inbox too, when SMTP is configured (the Mailbox copy above always exists)
+      let where = "Open **Mailbox** to see it.";
+      if (mailer.delivers(a.user_email)) {
+        try {
+          await mailer.deliver(a.user_email, email.subject, email.body);
+          where = "Check your email inbox (and spam folder). A copy is also in **Mailbox**.";
+        } catch (err) {
+          console.error("[mail] reset/unlock delivery failed:", (err as Error).message);
+          where = "The email server didn't accept it, so open **Mailbox** to find the link.";
+        }
+      }
       return {
         attempts: r.attempts,
         text: isReset
-          ? `Done. A one-time reset link was sent to ${a.user_email} (${ticketId}). Open **Mailbox** to see it. It expires in 15 minutes.`
+          ? `Done. A one-time reset link was sent to ${a.user_email} (${ticketId}). ${where} It expires in 15 minutes.`
           : `Done. ${a.user_email} is unlocked (${ticketId}).${(r.value as { wasLocked: boolean }).wasLocked ? "" : " (It wasn't locked.)"} Update any saved passwords on other devices to avoid another lockout.`,
       };
     }

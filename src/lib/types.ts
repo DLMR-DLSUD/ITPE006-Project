@@ -21,6 +21,9 @@ export interface DirectoryAccount {
   failedAttempts: number;
   passwordChangedAt: string;
   mustChangePassword: boolean;
+  /** pending one-time password reset link (sha256 of the token) */
+  resetTokenHash?: string;
+  resetExpiresAt?: string;
 }
 
 // ---------- Chat ----------
