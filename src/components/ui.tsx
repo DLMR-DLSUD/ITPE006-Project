@@ -118,20 +118,13 @@ export function PasswordInput({ className, style, ...props }: Omit<InputHTMLAttr
 }
 
 /**
- * The AI-HAS IT mark: a salmon terminal tile with a `>_` command prompt.
+ * The AI-HAS IT mark: a flat salmon terminal tile with a `>_` command prompt.
  * While the AI is thinking the tile breathes and the cursor blinks.
  */
 export function LogoMark({ size = 24, thinking = false, className }: { size?: number; thinking?: boolean; className?: string }) {
-  const id = useId().replace(/:/g, "");
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className={cx("shrink-0", thinking && "mark-thinking", className)}>
-      <defs>
-        <linearGradient id={`lm${id}`} x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#fa8072" />
-          <stop offset="1" stopColor="#d9564b" />
-        </linearGradient>
-      </defs>
-      <rect x="1.5" y="1.5" width="21" height="21" rx="6.5" fill={`url(#lm${id})`} />
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6.5" fill="#ea6b5e" />
       <path d="M6.75 8.25 10.5 12l-3.75 3.75" fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M12.75 15.75h4.5" fill="none" stroke="#fff" strokeWidth="2.25" strokeLinecap="round" className={thinking ? "cursor-blink" : undefined} />
     </svg>

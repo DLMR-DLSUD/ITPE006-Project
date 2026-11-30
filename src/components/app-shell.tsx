@@ -411,7 +411,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer]);
 
-  const bare = path.startsWith("/widget") || path === "/login" || path === "/reset-password" || !user;
+  const bare = path.startsWith("/widget") || path === "/login" || path === "/reset-password" || path === "/welcome" || !user;
   if (bare) return <div className="flex min-h-dvh flex-1 flex-col">{children}</div>;
 
   const toggle = () =>

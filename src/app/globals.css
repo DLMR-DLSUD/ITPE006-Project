@@ -358,3 +358,213 @@ body {
     color: var(--muted);
   }
 }
+
+/* ================================================================ landing page
+ * Direction: a service desk. Warm paper and charcoal, neutral hairlines, salmon only
+ * where something acts. The ticket replay in the hero is the one bright moment.
+ */
+.landing {
+  --background: #f7f4ee;
+  --surface: #fdfbf7;
+  --panel: #efe9df;
+  --border: rgb(31 27 22 / 0.08);
+  --border-strong: rgb(31 27 22 / 0.14);
+  --foreground: #1f1b16;
+  --muted: #5e554a;
+  --faint: #6f675c;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-lift: 0 8px 24px rgb(0 0 0 / 0.07);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--background);
+}
+[data-theme="dark"] .landing {
+  --background: #161513;
+  --surface: #1c1a18;
+  --panel: #262421;
+  --border: rgb(239 233 222 / 0.08);
+  --border-strong: rgb(239 233 222 / 0.14);
+  --foreground: #efe9de;
+  --muted: #aaa398;
+  --faint: #8f897f;
+  --shadow-soft: none;
+  --shadow-lift: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+
+/* the one entrance: hero text and preview fade and rise once on load */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.enter {
+  animation: enter 450ms var(--ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* ticket replay */
+.replay-stage {
+  transition: opacity 400ms var(--ease);
+  mask-image: linear-gradient(180deg, transparent 0, #000 28px);
+}
+.replay-stage[data-out] {
+  opacity: 0;
+}
+.fake-cursor {
+  transition:
+    transform 800ms var(--ease),
+    opacity 300ms var(--ease);
+}
+.fake-cursor svg {
+  transition: transform 150ms var(--ease);
+}
+.fake-cursor[data-press] svg {
+  transform: scale(0.88);
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.drop-in {
+  animation: drop-in 400ms var(--ease) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.fade-in {
+  animation: fade-in 300ms var(--ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* pipeline: the line fills with scroll and each step turns on as it is reached */
+.pipe-fill {
+  transform-origin: top;
+  transform: scaleY(var(--p, 0));
+}
+@media (min-width: 1024px) {
+  .pipe-fill {
+    transform-origin: left;
+    transform: scaleX(var(--p, 0));
+  }
+}
+.pipe-step {
+  opacity: 0.5;
+  transition: opacity 400ms var(--ease);
+}
+.pipe-step[data-on] {
+  opacity: 1;
+}
+.pipe-dot {
+  transition:
+    background-color 300ms var(--ease),
+    color 300ms var(--ease),
+    border-color 300ms var(--ease);
+}
+.pipe-step[data-on] .pipe-dot {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+}
+
+/* guardrail demo: a line runs through the blocked message */
+.strike {
+  background: linear-gradient(var(--bad), var(--bad)) no-repeat 0 58% / 0% 1.5px;
+  transition: background-size 900ms var(--ease);
+}
+.strike[data-on] {
+  background-size: 100% 1.5px;
+}
+
+/* admin chart bars grow once when shown */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.bar-grow {
+  transform-origin: bottom;
+  animation: bar-grow 500ms var(--ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) {
+    scroll-behavior: auto;
+  }
+  .enter,
+  .drop-in,
+  .fade-in,
+  .bar-grow {
+    animation: none;
+  }
+  .pipe-fill {
+    transform: none;
+  }
+  .pipe-step {
+    opacity: 1;
+  }
+  .strike,
+  .replay-stage,
+  .fake-cursor {
+    transition: none;
+  }
+}
+
+/* hero background light: a slow ambient glow that drifts, and a soft light that follows the pointer */
+.hero-light {
+  overflow: hidden;
+}
+.hero-light::before {
+  content: "";
+  position: absolute;
+  inset: -15%;
+  background:
+    radial-gradient(ellipse 40% 46% at 72% 46%, color-mix(in srgb, var(--salmon) var(--glow-a), transparent), transparent 70%),
+    radial-gradient(ellipse 36% 40% at 24% 38%, color-mix(in srgb, var(--salmon) var(--glow-b), transparent), transparent 70%);
+  animation: light-drift 16s var(--ease) infinite alternate;
+}
+@keyframes light-drift {
+  from {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+.spotlight {
+  opacity: 0;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 40%), color-mix(in srgb, var(--salmon) var(--glow-spot), transparent), transparent 70%);
+  transition: opacity 400ms var(--ease);
+}
+@media (hover: hover) {
+  .spotlight-host:hover .spotlight {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-light::before {
+    animation: none;
+  }
+  .spotlight {
+    display: none;
+  }
+}
+/* glow strength per theme: a dark page needs more salmon for the same visible light */
+.landing {
+  --glow-a: 22%;
+  --glow-b: 14%;
+  --glow-spot: 18%;
+}
+[data-theme="dark"] .landing {
+  --glow-a: 30%;
+  --glow-b: 20%;
+  --glow-spot: 24%;
+}
