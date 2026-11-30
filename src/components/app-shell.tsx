@@ -208,7 +208,7 @@ function Rail({ user, expanded, onToggle, onNavigate, mobile = false }: { user: 
           aria-label="New chat"
           className={cx(
             "flex h-10 items-center gap-3 rounded-full bg-surface text-sm text-foreground shadow-soft transition-colors hover:bg-salmon-tint",
-            expanded ? "w-fit px-4 pr-5" : "w-10 justify-center",
+            expanded ? "w-fit px-4 pr-5" : "mx-auto w-10 justify-center",
           )}
         >
           <Icon name="plus" size={20} className="text-salmon-ink" />
