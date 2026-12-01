@@ -83,32 +83,6 @@ function usePhases(active: boolean, durations: readonly number[], reduced: boole
 
 /* ------------------------------------------------------------------ small pieces */
 
-/** a figure that tweens up from zero the first time it is seen */
-function CountUp({ to, suffix = "" }: { to: number; suffix?: string }) {
-  const [ref, inView] = useInView<HTMLSpanElement>(true, 0.6);
-  const reduced = useReducedMotion();
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!inView) return;
-    let raf = 0;
-    const start = performance.now();
-    const duration = reduced ? 0 : 1200;
-    const tick = (now: number) => {
-      const k = duration ? Math.min(1, (now - start) / duration) : 1;
-      setValue(Math.round(to * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [inView, reduced, to]);
-  return (
-    <span ref={ref} className="tabular">
-      {value}
-      {suffix}
-    </span>
-  );
-}
-
 /** Section heading with the signature mono log stamp above it */
 function SectionHead({ stamp, title, sub }: { stamp: string; title: string; sub?: string }) {
   return (
@@ -677,20 +651,12 @@ function InjectionDemo() {
 
 /* ------------------------------------------------------------------ page */
 
-const STATS = [
-  { to: 55, suffix: "/55", label: "Golden-set questions handled", note: "Right SOP cited, right tool proposed, nothing made up" },
-  { to: 100, suffix: "%", label: "Retrieval hit rate at 5", note: "MRR 0.94 over 43 labelled questions" },
-  { to: 25, suffix: "/25", label: "Prompt-injection attacks blocked", note: "0 of 15 normal questions wrongly blocked" },
-  { to: 50, suffix: "", label: "Concurrent users, 0% errors", note: "p50 latency 230 ms in the load test" },
-];
-
 const INTEGRATIONS = ["Google Gemini", "OpenAI", "Jira Cloud", "n8n", "MongoDB", "SMTP email", "Signed webhooks", "Prometheus", "Docker", "Vercel", "Render"];
 
 const NAV = [
   { href: "#how", label: "How it works" },
   { href: "#roles", label: "Roles" },
   { href: "#safety", label: "Safety" },
-  { href: "#results", label: "Results" },
 ];
 
 const closeMenu = (e: React.MouseEvent) => e.currentTarget.closest("details")?.removeAttribute("open");
@@ -880,25 +846,6 @@ export function Landing() {
             <p className="mt-6 text-sm text-muted">
               Also: confirm before every action · role-based access on every endpoint · ownership re-checked on the server · rate limits · output checks · audit log
             </p>
-          </div>
-        </section>
-
-        {/* ---------------- results */}
-        <section id="results" className="scroll-mt-16 border-t border-border px-4 py-24 sm:px-6">
-          <div className="mx-auto max-w-6xl">
-            <SectionHead stamp="04 · results" title="Results from the evaluation suite" />
-            <div className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-              {STATS.map((s) => (
-                <div key={s.label} className="bg-surface p-6">
-                  <p className="text-[48px] leading-none font-normal tracking-[-0.02em]">
-                    <CountUp to={s.to} suffix={s.suffix} />
-                  </p>
-                  <p className="mt-4 text-[15px] font-medium">{s.label}</p>
-                  <p className="mt-1 text-sm text-muted">{s.note}</p>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 font-mono text-xs text-faint">source · npm run eval (local mode) and npm run loadtest, 50 virtual users</p>
           </div>
         </section>
 
